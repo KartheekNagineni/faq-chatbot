@@ -1,0 +1,97 @@
+import json
+import math
+import re
+from collections import Counter
+from pathlib import Path
+
+DATASET_PATH = Path(__file__).parent.parent / "Ecommerce_FAQ_Chatbot_dataset.json"
+
+with open(DATASET_PATH, encoding="utf-8") as f:
+    FAQS = json.load(f)["questions"]
+
+STOPWORDS = set(
+    "a an and are as at back be been but by can could did do does for from had has have "
+    "hello hey hi how i if in is it its me my of on or our please should so thank "
+    "thanks that the their them there they this to was we were what when where which "
+    "who will with would you your get want need tell".split()
+)
+
+# Words customers use, mapped to the words the FAQ uses (keys are stemmed).
+SYNONYMS = {
+    "abroad": ["international", "country"],
+    "overseas": ["international", "country"],
+    "deliver": ["ship"],
+    "delivery": ["ship"],
+    "money": ["refund", "return"],
+    "send": ["return"],
+    "register": ["account"],
+    "signup": ["account"],
+    "login": ["account"],
+    "pay": ["payment"],
+    "broken": ["damag"],
+    "coupon": ["promo", "discount"],
+    "voucher": ["promo", "discount"],
+    "phone": ["contact"],
+    "email": ["contact"],
+    "parcel": ["package"],
+    "safe": ["secure"],
+    "data": ["personal", "detail"],
+    "human": ["contact"],
+    "agent": ["contact"],
+}
+
+
+def _stem(word):
+    for suffix in ("ing", "ed", "es", "s"):
+        if word.endswith(suffix) and len(word) - len(suffix) >= 3:
+            word = word[: -len(suffix)]
+            break
+    # shipping -> shipp -> ship
+    if len(word) > 3 and word[-1] == word[-2] and word[-1] not in "ls":
+        word = word[:-1]
+    # damage / damaged and exchange / exchanging end up the same
+    if len(word) > 4 and word.endswith("e"):
+        word = word[:-1]
+    return word
+
+
+def tokenize(text):
+    words = re.findall(r"[a-z0-9]+", text.lower())
+    return [_stem(w) for w in words if w not in STOPWORDS]
+
+
+_SYNONYMS = {
+    _stem(word): [_stem(m) for m in meanings] for word, meanings in SYNONYMS.items()
+}
+_INDEX = [
+    (set(tokenize(faq["question"])), set(tokenize(faq["answer"])), faq) for faq in FAQS
+]
+_DOC_FREQUENCY = Counter(word for q, a, _ in _INDEX for word in q | a)
+
+
+def _weight(word):
+    """Rare words such as "track" say more than common ones such as "product"."""
+    return math.log(1 + len(FAQS) / _DOC_FREQUENCY[word])
+
+
+def search_faq(question, limit=5):
+    """Return the FAQs that best match the question, best first."""
+    words = {word: 1.0 for word in tokenize(question)}
+    for word in list(words):
+        for synonym in _SYNONYMS.get(word, []):
+            words.setdefault(synonym, 0.7)
+
+    results = []
+    for question_words, answer_words, faq in _INDEX:
+        score = 0
+        for word, strength in words.items():
+            if word in question_words:
+                score += 2 * strength * _weight(word)
+            elif word in answer_words:
+                score += strength * _weight(word)
+        if score > 0:
+            # Prefer the more general FAQ when two match equally well.
+            results.append((score / math.sqrt(len(question_words) + 3), faq))
+
+    results.sort(reverse=True, key=lambda r: r[0])
+    return [faq for _, faq in results[:limit]]

@@ -1,6 +1,6 @@
 # 🤖 FAQ Chatbot — AI Customer Support Assistant
 
-An AI-powered customer support chatbot for e-commerce websites that answers customer queries using **Groq's LLaMA 3.1 8B Instant** model and a curated FAQ knowledge base. The application provides natural language question answering through a modern chat interface built with FastAPI and JavaScript.
+An AI-powered customer support chatbot for e-commerce websites that answers customer queries using **OpenAI's GPT-OSS 20B** model, hosted by Groq, and a curated FAQ knowledge base. The application provides natural language question answering through a modern chat interface built with FastAPI and JavaScript.
 
 ## 🌐 Live Demo
 
@@ -13,7 +13,7 @@ An AI-powered customer support chatbot for e-commerce websites that answers cust
 ## ✨ Features
 
 * 💬 Natural language question answering
-* 🧠 AI-powered responses using Groq LLaMA 3.1
+* 🧠 AI-powered responses using GPT-OSS 20B on Groq
 * 📚 79 curated e-commerce FAQ pairs
 * 🔄 Conversation history support
 * ⚡ FastAPI REST API backend
@@ -34,7 +34,7 @@ An AI-powered customer support chatbot for e-commerce websites that answers cust
 ### AI
 
 * Groq API
-* LLaMA 3.1 8B Instant
+* GPT-OSS 20B
 
 ### Frontend
 
@@ -61,10 +61,13 @@ faq-chatbot/
 ├── backend/
 │   ├── main.py
 │   ├── requirements.txt
+│   ├── requirements-dev.txt
 │   ├── .env.example
 │   ├── Ecommerce_FAQ_Chatbot_dataset.json
-│   └── services/
-│       └── chat.py
+│   ├── services/
+│   │   ├── chat.py
+│   │   └── search.py
+│   └── tests/
 │
 └── frontend/
     ├── index.html
@@ -129,14 +132,23 @@ Visit:
 http://localhost:8000
 ```
 
+### 6. Run the Tests
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+The tests do not call Groq, so they need no API key.
+
 ---
 
 ## ⚙️ How It Works
 
 1. The user enters a question in the chat interface.
 2. The frontend sends the question and conversation history to the FastAPI backend.
-3. The backend processes the request and loads the FAQ knowledge base.
-4. Groq LLaMA 3.1 generates the most relevant answer based on the FAQ dataset.
+3. The backend finds the FAQ entries that best match the question.
+4. GPT-OSS 20B, running on Groq, writes an answer based only on those entries.
 5. The response is returned to the frontend and displayed to the user.
 
 ---
@@ -154,15 +166,17 @@ http://localhost:8000
 
 ## 🔑 Environment Variables
 
-| Variable     | Description       |
-| ------------ | ----------------- |
-| GROQ_API_KEY | Your Groq API key |
+| Variable        | Required | Description |
+| --------------- | -------- | ----------- |
+| GROQ_API_KEY    | Yes      | Your Groq API key |
+| GROQ_MODEL      | No       | Groq model to use. Default: `openai/gpt-oss-20b` |
+| ALLOWED_ORIGINS | No       | Comma-separated websites allowed to call the API. Default: the Netlify site |
 
 ---
 
 ## 📌 Challenges Solved
 
-* Integrated Groq LLaMA API with FastAPI
+* Integrated the Groq API with FastAPI
 * Managed conversation history
 * Built a responsive chat interface
 * Connected frontend and backend through REST APIs
