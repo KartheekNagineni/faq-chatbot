@@ -1,3 +1,8 @@
-# Publish only the chat page, not the whole repository.
+# Publish only the website, not the whole repository.
 [build]
   publish = "frontend"
+
+# The store used to be here, before it became the home page.
+[[redirects]]
+  from = "/store.html"
+  to = "/"

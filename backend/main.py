@@ -225,7 +225,7 @@ def insights(request: Request, authorization: str = Header(default="")):
 
 
 if FRONTEND_DIR.is_dir():
-    # Running from the full repository: serve the chat page at "/".
+    # Running from the full repository: serve the website at "/".
     app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
 else:
 

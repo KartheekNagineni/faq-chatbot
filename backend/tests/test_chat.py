@@ -161,14 +161,15 @@ def test_missing_api_key_returns_503(monkeypatch):
     assert client.post("/api/chat", json={"question": "hi"}).status_code == 503
 
 
-def test_health_and_chat_page(monkeypatch):
+def test_health_and_pages(monkeypatch):
     monkeypatch.setenv("RENDER_GIT_COMMIT", "abc")
     assert client.get("/health").json() == {
         "status": "running",
         "version": "abc",
         "last_groq_limit": None,
     }
-    assert "Support Assistant" in client.get("/").text
+    assert "All bags" in client.get("/").text
+    assert "Support Assistant" in client.get("/chat.html").text
 
 
 def test_model_knows_the_bags(groq):

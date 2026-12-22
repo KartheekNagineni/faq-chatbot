@@ -2,7 +2,7 @@
 //   <script src="https://resilient-lolly-285ab4.netlify.app/widget.js" async></script>
 // A click on an element with data-chat-question="..." opens the chat and asks that.
 (() => {
-  const chatUrl = new URL("./", document.currentScript.src);
+  const chatUrl = new URL("chat.html", document.currentScript.src);
   chatUrl.searchParams.set("embed", "1");
   if (document.documentElement.lang) chatUrl.searchParams.set("lang", document.documentElement.lang);
 
