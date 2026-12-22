@@ -10,9 +10,9 @@ let cart = (load("localStorage", "cart") || []).filter((line) => findProduct(lin
 let giftWrap = false;
 let type = "All";
 
-/** The markup below only holds texts from products.js, never anything a visitor typed. */
+/** The markup below only holds texts from products.js and drawings.js, never anything a visitor typed. */
 function drawing(product, color) {
-  return `<svg class="bag" viewBox="0 0 200 220" style="--c: ${COLORS[color]}" aria-hidden="true">${product.art}</svg>`;
+  return `<svg class="bag" viewBox="0 0 200 220" style="--c: ${COLORS[color]}" aria-hidden="true">${DRAWINGS[product.id]}</svg>`;
 }
 
 /* ---- Shop ---- */

@@ -22,6 +22,7 @@ An AI-powered customer support chatbot for e-commerce websites that answers cust
 * 🌍 Answers in the customer's own language, with the page itself in seven languages, including Telugu
 * 🌗 Light and dark mode, on phones and computers
 * 🧩 Chat widget that any website can add with one line of code
+* 🎒 Recommends products from the store's own list, with prices, sizes and colors
 * 🛍️ Demo bag shop that shows the chatbot at work in an online store
 * 👍 Ratings and a list of questions the FAQ does not cover
 * 🛡️ Request limit per visitor
@@ -71,9 +72,11 @@ faq-chatbot/
 │   ├── requirements-dev.txt
 │   ├── .env.example
 │   ├── Ecommerce_FAQ_Chatbot_dataset.json
+│   ├── products.json           # the store's bags
 │   ├── services/
 │   │   ├── chat.py        # asks the model, streams the answer
 │   │   ├── search.py      # finds matching FAQs and follow-ups
+│   │   ├── products.py    # describes the bags to the model
 │   │   ├── storage.py     # saves questions and ratings
 │   │   └── limits.py      # request limit
 │   └── tests/
@@ -84,7 +87,8 @@ faq-chatbot/
     ├── widget.js               # chat button for other websites
     ├── widget-demo.html
     ├── store.html, store.js    # demo shop with a cart
-    ├── products.js, store.css  # its bags and design
+    ├── products.js             # its bags, the same list as backend/products.json
+    ├── drawings.js, store.css  # how they look
     ├── admin.html, admin.js    # ratings and missing FAQs
     ├── config.js               # backend address, theme
     └── style.css
@@ -196,7 +200,7 @@ To try it locally, set `DATABASE_URL=sqlite:///chatbot.db`.
 2. The frontend sends the question and conversation history to the FastAPI backend.
 3. If the question is not in English, the model translates it for the search.
 4. The backend finds the FAQ entries that best match the question.
-5. GPT-OSS 20B, running on Groq, writes an answer based only on those entries, in the customer's language.
+5. GPT-OSS 20B, running on Groq, writes an answer based only on those entries and the store's product list, in the customer's language.
 6. The answer is streamed to the frontend, followed by related questions.
 
 ---
