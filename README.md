@@ -17,6 +17,7 @@ An AI-powered customer support chatbot for e-commerce websites that answers cust
 * 💬 Natural language question answering
 * 🧠 AI-powered responses using GPT-OSS 20B on Groq
 * 📚 79 curated e-commerce FAQ pairs
+* 💡 Answers other questions, such as how to clean leather, from the AI's own knowledge
 * ⌨️ Answers appear word by word, and the chat survives a page refresh
 * 💡 Follow-up questions that fit each answer
 * 🌍 Answers in the customer's own language, with the page itself in seven languages, including Telugu
@@ -200,7 +201,7 @@ To try it locally, set `DATABASE_URL=sqlite:///chatbot.db`.
 2. The frontend sends the question and conversation history to the FastAPI backend.
 3. If the question is not in English, the model translates it for the search.
 4. The backend finds the FAQ entries that best match the question.
-5. GPT-OSS 20B, running on Groq, writes an answer based only on those entries and the store's product list, in the customer's language.
+5. GPT-OSS 20B, running on Groq, writes an answer in the customer's language. Facts about the store come only from those entries and the product list; other questions are answered from the model's own knowledge.
 6. The answer is streamed to the frontend, followed by related questions.
 
 Groq limits how many requests an account may send per day. To save them, questions that are in the FAQ itself get its answer directly, and other first questions are remembered until the server restarts. If Groq still refuses, the closest FAQ entry is shown when there is a good match.
