@@ -74,6 +74,7 @@ function openProduct(id) {
       <button class="primary">Add to cart</button>
       <div class="ask">
         <p>Ask the assistant</p>
+        <button type="button" data-chat-question="What can I carry in the ${product.name}?">What can I carry in it?</button>
         <button type="button" data-chat-question="Can I return a product if I changed my mind?">Can I return it if I change my mind?</button>
         <button type="button" data-chat-question="Do you offer gift wrapping services?">Do you offer gift wrapping?</button>
       </div>
