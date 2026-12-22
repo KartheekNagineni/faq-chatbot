@@ -59,6 +59,7 @@ def fresh_state(monkeypatch):
     chat._translations.clear()
     chat._followups.clear()
     chat._answers.clear()
+    monkeypatch.setattr(chat, "_full_until", 0)
 
 
 @pytest.fixture
@@ -458,14 +459,35 @@ def test_reply_language_comes_last_and_slips_are_not_remembered(groq):
     assert ask("naa parcel eppudu vastundi?").json()["answer"] == groq.content
 
 
-def test_health_names_the_groq_limit(groq, monkeypatch):
-    monkeypatch.setattr(main, "last_limit", {})
+def rate_limit():
     request = httpx.Request("POST", "https://groq.test")
-    groq.error = RateLimitError(
-        "Limit reached for org_123 on tokens per day (TPD)",
+    return RateLimitError(
+        "Limit reached for org_123 on requests per day (RPD)",
         response=httpx.Response(429, request=request),
         body=None,
     )
+
+
+def test_second_model_takes_over_when_the_first_is_full(groq, monkeypatch):
+    models = []
+    create = groq.create
+
+    async def limited(model, **kwargs):
+        models.append(model)
+        if model == chat.MODEL:
+            raise rate_limit()
+        return await create(model=model, **kwargs)
+
+    monkeypatch.setattr(groq, "create", limited)
+    assert ask("do you sell bikes").json()["answer"] == "Hello!"
+    assert ask("do you sell cars").json()["answer"] == "Hello!"
+    # The full model is not asked again for a while.
+    assert models == [chat.MODEL, chat.FALLBACK_MODEL, chat.FALLBACK_MODEL]
+
+
+def test_health_names_the_groq_limit(groq, monkeypatch):
+    monkeypatch.setattr(main, "last_limit", {})
+    groq.error = rate_limit()
     assert ask("do you sell bikes").status_code == 503
-    assert client.get("/health").json()["last_groq_limit"]["limit"] == "TPD"
+    assert client.get("/health").json()["last_groq_limit"]["limit"] == "RPD"
     assert "org_123" not in client.get("/health").text

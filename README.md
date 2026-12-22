@@ -224,6 +224,7 @@ Groq limits how many requests an account may send per day. To save them, questio
 | --------------- | -------- | ----------- |
 | GROQ_API_KEY    | Yes      | Your Groq API key |
 | GROQ_MODEL      | No       | Groq model to use. Default: `openai/gpt-oss-20b` |
+| GROQ_FALLBACK_MODEL | No | Used while the first model has reached its Groq limit. Default: `openai/gpt-oss-120b`. Leave empty to turn it off |
 | ALLOWED_ORIGINS | No       | Comma-separated websites allowed to call the API. Default: the Netlify site |
 | CHAT_LIMIT_PER_MINUTE | No | Questions one visitor may ask per minute. Default: 5 |
 | CHAT_LIMIT_PER_DAY | No | Questions one visitor may ask per day. Default: 30 |
