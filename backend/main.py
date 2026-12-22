@@ -4,7 +4,7 @@ import os
 import secrets
 import uuid
 from pathlib import Path
-from typing import List, Literal
+from typing import List, Literal, Optional
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -12,10 +12,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from groq import GroqError, RateLimitError
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from services import storage
-from services.chat import ChatUnavailable, stream_answer
+from services.chat import LANGUAGES, ChatUnavailable, stream_answer, translate_texts
 from services.limits import RateLimiter, visitor_id
 
 logger = logging.getLogger("uvicorn.error")
@@ -27,6 +27,7 @@ chat_limit = RateLimiter(
     per_minute=int(os.getenv("CHAT_LIMIT_PER_MINUTE", "5")),
     per_day=int(os.getenv("CHAT_LIMIT_PER_DAY", "30")),
 )
+translate_limit = RateLimiter(per_minute=10, per_day=40)
 feedback_limit = RateLimiter(per_minute=20, per_day=200)
 insights_limit = RateLimiter(per_minute=5, per_day=100)
 
@@ -45,6 +46,9 @@ app.add_middleware(
 )
 
 
+Language = Literal[tuple(LANGUAGES)]
+
+
 class Message(BaseModel):
     # Not "system": visitors must not be able to replace the bot's instructions.
     role: Literal["user", "assistant"]
@@ -54,6 +58,20 @@ class Message(BaseModel):
 class ChatRequest(BaseModel):
     question: str = Field(min_length=1, max_length=500)
     history: List[Message] = Field(default=[], max_length=50)
+    # Set when the customer picked a language in the page's menu.
+    language: Optional[Language] = None
+
+
+class TranslateRequest(BaseModel):
+    texts: List[str] = Field(min_length=1, max_length=20)
+    language: Language
+
+    @field_validator("texts")
+    @classmethod
+    def not_too_long(cls, texts):
+        if sum(map(len, texts)) > 4000:
+            raise ValueError("The texts are too long.")
+        return texts
 
 
 class Feedback(BaseModel):
@@ -78,7 +96,8 @@ async def answer_events(req, request):
         raise HTTPException(status_code=422, detail="Please enter a question.")
     check_limit(chat_limit, request)
 
-    async for part in stream_answer(question, [m.model_dump() for m in req.history]):
+    history = [m.model_dump() for m in req.history]
+    async for part in stream_answer(question, history, req.language):
         if isinstance(part, str):
             yield {"text": part}
             continue
@@ -99,7 +118,11 @@ async def answer_events(req, request):
                 # The customer has their answer, so only the rating buttons are lost.
                 logger.exception("Could not save the answer")
                 answer_id = None
-        yield {"done": True, "id": answer_id, "followups": part["followups"]}
+        yield {
+            "done": True,
+            "id": answer_id,
+            **{key: part[key] for key in ("followups", "language", "question_language")},
+        }
 
 
 def chat_error(err):
@@ -154,6 +177,16 @@ async def chat_stream(req: ChatRequest, request: Request):
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
     )
+
+
+@app.post("/api/translate")
+async def translate(req: TranslateRequest, request: Request):
+    """Earlier messages in another language, for when the customer switches."""
+    check_limit(translate_limit, request)
+    try:
+        return {"texts": await translate_texts(req.texts, LANGUAGES[req.language])}
+    except (ChatUnavailable, GroqError) as err:
+        raise chat_error(err)
 
 
 @app.post("/api/feedback", status_code=204)

@@ -6,10 +6,11 @@ const params = new URLSearchParams(location.search);
 const isEmbedded = params.has("embed");
 const $ = (id) => document.getElementById(id);
 
-// Finished messages: { role, content } plus, for answers, { id, followups, helpful }.
+// Finished messages: { role, content, language } plus, for answers, { id, followups, helpful }.
+// "translations" holds the same texts by language, once the customer has switched.
 // Kept until the tab closes, so the chat survives a refresh but not on shared computers.
 let messages = load("sessionStorage", "messages") || [];
-let request = null; // AbortController of the answer being written
+let request = null; // AbortController of the answer or translation being written
 let language = "en";
 
 const t = (key) => TEXTS[language][key];
@@ -109,16 +110,22 @@ function addRating(node, message) {
 }
 
 function addFollowups(node, message) {
-  if (!message.followups?.length) return;
+  const { followups } = shown(message);
+  if (!followups?.length) return;
   const row = element("div", "extras followups");
-  row.append(...message.followups.map((question) => button(question, () => ask(question))));
+  row.append(...followups.map((question) => button(question, () => ask(question))));
   node.append(row);
+}
+
+/** The message's texts in the page's language if there is a translation. */
+function shown(message) {
+  return message.translations?.[language] ?? message;
 }
 
 function render() {
   $("messages").replaceChildren();
   messages.forEach((message, i) => {
-    const node = addMessage(message.role, message.content);
+    const node = addMessage(message.role, shown(message).content);
     if (message.id) addRating(node, message);
     if (i === messages.length - 1) addFollowups(node, message);
   });
@@ -203,6 +210,7 @@ async function ask(question) {
   question = question.trim();
   if (!question || request) return;
   const current = (request = new AbortController());
+  const askedIn = language;
 
   document.querySelectorAll(".followups").forEach((row) => row.remove());
   const userNode = addMessage("user", question);
@@ -223,6 +231,8 @@ async function ask(question) {
       body: JSON.stringify({
         question,
         history: messages.slice(-HISTORY_LIMIT).map(({ role, content }) => ({ role, content })),
+        // Only a language the customer picked. The page may have guessed the current one.
+        language: load("localStorage", "language") ?? undefined,
       }),
       signal: current.signal,
     });
@@ -245,8 +255,9 @@ async function ask(question) {
     await writer.finish();
     if (current.signal.aborted) return;
 
-    const answer = { role: "assistant", content, id: result.id, followups: result.followups };
-    messages.push({ role: "user", content: question }, answer);
+    const { id, followups } = result;
+    const answer = { role: "assistant", content, language: result.language, id, followups };
+    messages.push({ role: "user", content: question, language: result.question_language }, answer);
     save("sessionStorage", "messages", messages);
 
     const follow = isNearBottom();
@@ -265,8 +276,80 @@ async function ask(question) {
       request = null;
       $("messages").removeAttribute("aria-busy");
       updateControls();
+      // The language was switched while this answer was being written.
+      if (language !== askedIn && messages.length) translateChat();
     }
   }
+}
+
+/* ---- Switching language during a chat ---- */
+
+/** Splits the messages without a translation into requests of a size the server accepts. */
+function untranslated() {
+  const batches = [];
+  let size = Infinity;
+  for (const message of [...messages].reverse()) {
+    if (message.language === language || message.translations?.[language]) continue;
+    // Only the last answer still shows its follow-ups.
+    const followups = (message === messages.at(-1) && message.followups) || [];
+    const texts = [message.content, ...followups];
+    const length = texts.join("").length;
+    if (size + length > 2500 || batches.at(-1).flatMap((item) => item.texts).length + texts.length > 20) {
+      batches.push([]);
+      size = 0;
+    }
+    batches.at(-1).push({ message, texts });
+    size += length;
+  }
+  return batches;
+}
+
+async function translateChat() {
+  const batches = untranslated();
+  render();
+  if (!batches.length) return;
+
+  const current = (request = new AbortController());
+  current.isTranslation = true;
+  const target = language;
+  $("messages").setAttribute("aria-busy", "true");
+  $("messages").classList.add("translating");
+  updateControls();
+
+  let failed = false;
+  try {
+    for (const batch of batches) {
+      const res = await fetch(API_BASE + "/api/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ language: target, texts: batch.flatMap((item) => item.texts) }),
+        signal: current.signal,
+      });
+      if (!res.ok) throw new Error("Translation failed with status " + res.status);
+      const { texts } = await res.json();
+      for (const item of batch) {
+        const [content, ...followups] = texts.splice(0, item.texts.length);
+        (item.message.translations ??= {})[target] = { content, followups };
+      }
+      save("sessionStorage", "messages", messages);
+    }
+  } catch (err) {
+    if (current.signal.aborted) return; // cleared, or switched again
+    console.error(err);
+    failed = true;
+  }
+  request = null;
+  stopTranslating();
+  render();
+  if (failed) {
+    $("messages").append(element("p", "remark", t("untranslated")));
+    scrollToBottom();
+  }
+}
+
+function stopTranslating() {
+  $("messages").classList.remove("translating");
+  $("messages").removeAttribute("aria-busy");
 }
 
 /* ---- Controls ---- */
@@ -293,7 +376,7 @@ $("clear").addEventListener("click", () => {
   request = null;
   messages = [];
   save("sessionStorage", "messages", messages);
-  $("messages").removeAttribute("aria-busy");
+  stopTranslating();
   render();
   $("question").focus();
 });
@@ -305,8 +388,14 @@ $("theme").addEventListener("click", () => {
 
 $("language").append(...Object.entries(TEXTS).map(([code, { language }]) => new Option(language, code)));
 $("language").addEventListener("change", (event) => {
+  if (request?.isTranslation) {
+    request.abort();
+    request = null;
+    stopTranslating();
+  }
   setLanguage(event.target.value);
   save("localStorage", "language", language);
+  if (!request) translateChat();
 });
 
 if (isEmbedded) {
