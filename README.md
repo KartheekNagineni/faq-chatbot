@@ -17,6 +17,7 @@ An AI-powered customer support chatbot for e-commerce websites that answers cust
 * 💬 Natural language question answering
 * 🧠 AI-powered responses using GPT-OSS 20B on Groq
 * 📚 79 curated e-commerce FAQ pairs
+* 💡 Answers other questions, such as how to clean leather, from the AI's own knowledge
 * ⌨️ Answers appear word by word, and the chat survives a page refresh
 * 💡 Follow-up questions that fit each answer
 * 🌍 Answers in the customer's own language, with the page itself in seven languages, including Telugu
