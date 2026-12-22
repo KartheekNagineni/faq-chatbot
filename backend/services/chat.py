@@ -8,7 +8,15 @@ from dotenv import load_dotenv
 from groq import AsyncGroq, BadRequestError, GroqError
 
 from services.products import CATALOG
-from services.search import FAQ_QUESTIONS, looks_english, search_faq, suggest_followups
+from services.search import (
+    FAQ_QUESTIONS,
+    closest_faq,
+    exact_answer,
+    looks_english,
+    normalize,
+    search_faq,
+    suggest_followups,
+)
 
 load_dotenv()
 
@@ -65,6 +73,11 @@ _translations = OrderedDict()
 MAX_TRANSLATIONS = 1000
 # The other way round: (language, English original) -> translated follow-up
 _followups = {}
+
+# (question in English, language) -> (answer, whether the FAQ covered it). Only for
+# questions that do not depend on the chat before them. Groq limits requests per day.
+_answers = OrderedDict()
+MAX_ANSWERS = 500
 
 
 class ChatUnavailable(Exception):
@@ -130,11 +143,6 @@ async def to_english(question, chosen_language=None):
     return language, english[:1000]
 
 
-def _without_placeholders(answer):
-    """The dataset has "[phone number]" and similar where a store fills in its own."""
-    return re.sub(r"( at)? \[[^\]]+\]", "", answer)
-
-
 def build_messages(question, question_en, language, history):
     faqs = search_faq(question_en)
 
@@ -145,7 +153,7 @@ def build_messages(question, question_en, language, history):
         faqs += [f for f in search_faq(previous_en, limit=3) if f not in faqs]
 
     faq_text = "\n\n".join(
-        f"Q: {f['question']}\nA: {_without_placeholders(f['answer'])}" for f in faqs
+        f"Q: {f['question']}\nA: {f['answer']}" for f in faqs
     )
     prompt = f"{SYSTEM_PROMPT}\n\nReply in {language}."
 
@@ -211,29 +219,9 @@ def _language_code(name):
     return next((code for code, known in LANGUAGES.items() if known == name), None)
 
 
-async def stream_answer(question, history, chosen_language=None):
-    """Yield the answer in pieces of text, then one dict that describes it.
-
-    Answers follow the language of the question. Many people type English on a page they
-    set to another language, so for English questions the chosen language wins.
-    """
-    question_language, question_en = await to_english(question, chosen_language)
-    language = question_language
-    if language != "English":
-        _remember(question, language, question_en)
-    elif chosen_language:
-        language = LANGUAGES[chosen_language]
-
-    asked = [
-        _translations.get(m["content"], (None, m["content"]))[1]
-        for m in history
-        if m["role"] == "user"
-    ]
-    followups = suggest_followups(question_en, asked)
-
-    stream = await _ask_model(
-        build_messages(question, question_en, language, history), stream=True
-    )
+async def _stream_reply(messages):
+    """Yield the model's answer in pieces, then whether it knew the answer."""
+    stream = await _ask_model(messages, stream=True)
 
     reply = ""
     sent = 0  # how much of the visible answer has been passed on
@@ -256,13 +244,73 @@ async def stream_answer(question, history, chosen_language=None):
             yield visible[sent:]
             sent = len(visible)
 
-    answer = reply[start:].strip()
-    if not answer:
+    if not reply[start:].strip():
         raise ChatUnavailable("The model returned an empty answer")
+    yield not reply.lstrip().startswith(UNSURE)
+
+
+async def stream_answer(question, history, chosen_language=None):
+    """Yield the answer in pieces of text, then one dict that describes it.
+
+    Answers follow the language of the question. Many people type English on a page they
+    set to another language, so for English questions the chosen language wins.
+    """
+    question_language, question_en = await to_english(question, chosen_language)
+    language = question_language
+    if language != "English":
+        _remember(question, language, question_en)
+    elif chosen_language:
+        language = LANGUAGES[chosen_language]
+
+    asked = [
+        _translations.get(m["content"], (None, m["content"]))[1]
+        for m in history
+        if m["role"] == "user"
+    ]
+    followups = suggest_followups(question_en, asked)
+
+    # A question from the FAQ stands on its own, so its answer can be used again.
+    faq_answer = exact_answer(question_en)
+    if faq_answer:
+        history = []
+    key = (normalize(question_en), language)
+    is_reusable = not history and language != SAME_LANGUAGE
+
+    if faq_answer and language == "English":
+        answer, answered = faq_answer, True
+        yield answer
+    elif is_reusable and key in _answers:
+        answer, answered = _answers[key]
+        yield answer
+    else:
+        answer, answered = "", True
+        try:
+            async for part in _stream_reply(
+                build_messages(question, question_en, language, history)
+            ):
+                if isinstance(part, bool):
+                    answered = part
+                else:
+                    answer += part
+                    yield part
+        except (ChatUnavailable, GroqError) as err:
+            faq = closest_faq(question_en)
+            if answer or not faq:
+                raise
+            logger.warning("Answering from the FAQ, because the AI failed: %s", err)
+            # The FAQ is in English. Naming its question lets the customer judge the match.
+            language = "English"
+            answer = f"From our FAQ: {faq['question']}\n{faq['answer']}"
+            yield answer
+        else:
+            if is_reusable:
+                _answers[key] = (answer, answered)
+                if len(_answers) > MAX_ANSWERS:
+                    _answers.popitem(last=False)
 
     yield {
         "answer": answer,
-        "answered": not reply.lstrip().startswith(UNSURE),
+        "answered": answered,
         "question_en": question_en,
         "question_language": _language_code(question_language),
         "language": _language_code(language),
