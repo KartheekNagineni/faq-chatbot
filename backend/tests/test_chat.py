@@ -102,6 +102,8 @@ def insights(password="secret"):
         ("Can I order without logging in?", "Can I order without creating an account?"),
         ("my coupon is not working", "What should I do if my discount code is not working?"),
         ("when will my delivery arrive", "How long does shipping take?"),
+        ("When will my parcel arrive?", "How long does shipping take?"),
+        ("When will my parcel come?", "How long does shipping take?"),
         ("my package arrived broken", "What should I do if my package is lost or damaged?"),
         ("is my card data safe", "Are my personal and payment details secure?"),
         ("talk to a human", "How can I contact customer support?"),
