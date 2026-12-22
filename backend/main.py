@@ -1,20 +1,34 @@
+import json
 import logging
 import os
+import secrets
+import uuid
 from pathlib import Path
 from typing import List, Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from groq import GroqError
+from groq import GroqError, RateLimitError
 from pydantic import BaseModel, Field
 
-from services.chat import ChatUnavailable, get_answer
+from services import storage
+from services.chat import ChatUnavailable, stream_answer
+from services.limits import RateLimiter, visitor_id
 
 logger = logging.getLogger("uvicorn.error")
 
 FRONTEND_DIR = Path(__file__).parent.parent / "frontend"
 DEFAULT_ORIGINS = "https://resilient-lolly-285ab4.netlify.app"
+
+chat_limit = RateLimiter(
+    per_minute=int(os.getenv("CHAT_LIMIT_PER_MINUTE", "5")),
+    per_day=int(os.getenv("CHAT_LIMIT_PER_DAY", "30")),
+)
+feedback_limit = RateLimiter(per_minute=20, per_day=200)
+insights_limit = RateLimiter(per_minute=5, per_day=100)
 
 app = FastAPI(title="FAQ Chatbot")
 
@@ -42,27 +56,125 @@ class ChatRequest(BaseModel):
     history: List[Message] = Field(default=[], max_length=50)
 
 
+class Feedback(BaseModel):
+    id: uuid.UUID
+    helpful: bool
+
+
+def check_limit(limiter, request):
+    wait = limiter.retry_after(visitor_id(request))
+    if wait:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many requests. Please try again later.",
+            headers={"Retry-After": str(wait)},
+        )
+
+
+async def answer_events(req, request):
+    """Yield {"text"} events as the answer is written, then one {"done"} event."""
+    question = req.question.strip()
+    if not question:
+        raise HTTPException(status_code=422, detail="Please enter a question.")
+    check_limit(chat_limit, request)
+
+    async for part in stream_answer(question, [m.model_dump() for m in req.history]):
+        if isinstance(part, str):
+            yield {"text": part}
+            continue
+
+        answer_id = None
+        if storage.is_enabled():
+            answer_id = str(uuid.uuid4())
+            try:
+                await run_in_threadpool(
+                    storage.save_answer,
+                    answer_id,
+                    question,
+                    part["question_en"],
+                    part["answer"],
+                    part["answered"],
+                )
+            except Exception:
+                # The customer has their answer, so only the rating buttons are lost.
+                logger.exception("Could not save the answer")
+                answer_id = None
+        yield {"done": True, "id": answer_id, "followups": part["followups"]}
+
+
+def chat_error(err):
+    logger.error("Chat request failed: %s", err)
+    if isinstance(err, RateLimitError):
+        detail = "The assistant is very busy right now. Please try again later."
+    else:
+        detail = "The assistant is unavailable right now. Please try again in a moment."
+    return HTTPException(status_code=503, detail=detail)
+
+
 @app.get("/health")
 def health():
     return {"status": "running"}
 
 
 @app.post("/api/chat")
-async def chat(req: ChatRequest):
-    question = req.question.strip()
-    if not question:
-        raise HTTPException(status_code=422, detail="Please enter a question.")
-
+async def chat(req: ChatRequest, request: Request):
+    """The whole answer in one JSON reply."""
+    answer = ""
     try:
-        answer = await get_answer(question, [m.model_dump() for m in req.history])
+        async for event in answer_events(req, request):
+            answer += event.get("text", "")
     except (ChatUnavailable, GroqError) as err:
-        logger.error("Chat request failed: %s", err)
-        raise HTTPException(
-            status_code=503,
-            detail="The assistant is unavailable right now. Please try again in a moment.",
-        )
+        raise chat_error(err)
+    return {"answer": answer, "id": event["id"], "followups": event["followups"]}
 
-    return {"answer": answer}
+
+@app.post("/api/chat/stream")
+async def chat_stream(req: ChatRequest, request: Request):
+    """The answer as server-sent events, while it is being written."""
+    events = answer_events(req, request)
+    try:
+        # Most failures happen before the first word, and can still set the status code.
+        first = await anext(events)
+    except (ChatUnavailable, GroqError) as err:
+        raise chat_error(err)
+
+    def encode(event):
+        return f"data: {json.dumps(event)}\n\n"
+
+    async def body():
+        yield encode(first)
+        try:
+            async for event in events:
+                yield encode(event)
+        except (ChatUnavailable, GroqError) as err:
+            yield encode({"error": chat_error(err).detail})
+
+    return StreamingResponse(
+        body(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
+    )
+
+
+@app.post("/api/feedback", status_code=204)
+def feedback(req: Feedback, request: Request):
+    check_limit(feedback_limit, request)
+    if not storage.is_enabled() or not storage.save_rating(str(req.id), req.helpful):
+        raise HTTPException(status_code=404, detail="Answer not found.")
+
+
+@app.get("/api/insights")
+def insights(request: Request, authorization: str = Header(default="")):
+    """Unanswered questions and ratings, for the store owner."""
+    check_limit(insights_limit, request)
+    password = os.getenv("ADMIN_PASSWORD", "")
+    if not password or not storage.is_enabled():
+        raise HTTPException(
+            status_code=503, detail="Set DATABASE_URL and ADMIN_PASSWORD on the server first."
+        )
+    if not secrets.compare_digest(authorization.encode(), f"Bearer {password}".encode()):
+        raise HTTPException(status_code=401, detail="Wrong password.")
+    return storage.get_insights()
 
 
 if FRONTEND_DIR.is_dir():
