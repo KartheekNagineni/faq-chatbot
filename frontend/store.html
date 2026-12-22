@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Sanchi, a demo bag shop with an AI support assistant.">
+  <title>Sanchi | Totes, backpacks and travel bags</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+Tammudu+2:wght@700&family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="store.css">
+  <!-- Loaded before the page is drawn, so the right theme shows at once. -->
+  <script src="config.js"></script>
+</head>
+<body>
+  <p class="demo">Demo shop: nothing here is really for sale.</p>
+
+  <header class="top">
+    <a class="logo" href="#top"><img src="icon.svg" alt="" width="34" height="38">Sanchi</a>
+    <nav>
+      <a href="#bags">Bags</a>
+      <a href="#help">Help</a>
+    </nav>
+    <button id="open-cart" class="cart-button" type="button">
+      Cart <span id="cart-count">0</span>
+    </button>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div id="rail" class="rail"></div>
+      <div class="pitch">
+        <h1>Pick a bag off the&nbsp;hook</h1>
+        <div>
+          <p>Totes, backpacks and travel bags in colors that are easy to spot on a luggage belt.</p>
+          <a class="primary" href="#bags">See all bags</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="bags" class="wrap">
+      <div class="heading">
+        <h2>All bags</h2>
+        <div id="filters" class="filters" role="group" aria-label="Filter by type"></div>
+      </div>
+      <ul id="products" class="products"></ul>
+    </section>
+
+    <section id="help" class="help">
+      <div class="wrap">
+        <div>
+          <h2>Ask before you buy</h2>
+          <p>Our assistant answers in seconds, in English, Telugu and many other languages. Pick a question, or use the chat button to ask your own.</p>
+        </div>
+        <ul>
+          <li><button type="button" data-chat-question="How long does shipping take?"><b>3 to 5 business days</b>How long does shipping take?</button></li>
+          <li><button type="button" data-chat-question="What is your return policy?"><b>30 days to return</b>What is your return policy?</button></li>
+          <li><button type="button" data-chat-question="What payment methods do you accept?"><b>Cards and PayPal</b>What payment methods do you accept?</button></li>
+          <li><button type="button" data-chat-question="Do you offer international shipping?"><b>Shipping abroad</b>Do you offer international shipping?</button></li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <p><span lang="te">సంచి</span> Sanchi is the Telugu word for bag.</p>
+    <p>A demo by Kartheek Nagineni. <a href="./">Open the chat on its own page</a></p>
+  </footer>
+
+  <dialog id="product" aria-labelledby="product-name"></dialog>
+  <dialog id="cart" class="drawer" aria-labelledby="cart-title"></dialog>
+
+  <script src="products.js"></script>
+  <script src="store.js"></script>
+  <script src="widget.js" async></script>
+</body>
+</html>

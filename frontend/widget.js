@@ -1,5 +1,6 @@
 // Adds the chat to any website:
 //   <script src="https://resilient-lolly-285ab4.netlify.app/widget.js" async></script>
+// A click on an element with data-chat-question="..." opens the chat and asks that.
 (() => {
   const chatUrl = new URL("./", document.currentScript.src);
   chatUrl.searchParams.set("embed", "1");
@@ -34,6 +35,8 @@
     </button>`;
   const button = root.querySelector("button");
   let frame = null;
+  let isReady = false;
+  let question = null; // waits here until the chat has loaded
 
   function toggle(isOpen) {
     if (isOpen && !frame) {
@@ -48,9 +51,27 @@
     (isOpen ? frame : button).focus();
   }
 
+  function sendQuestion() {
+    if (!isReady || !question) return;
+    frame.contentWindow.postMessage({ type: "faq-chatbot:ask", question }, chatUrl.origin);
+    question = null;
+  }
+
   button.addEventListener("click", () => toggle(!frame || frame.hidden));
   addEventListener("message", (event) => {
-    if (frame && event.source === frame.contentWindow && event.data === "faq-chatbot:close") toggle(false);
+    if (!frame || event.source !== frame.contentWindow) return;
+    if (event.data === "faq-chatbot:close") toggle(false);
+    if (event.data === "faq-chatbot:ready") {
+      isReady = true;
+      sendQuestion();
+    }
+  });
+  document.addEventListener("click", (event) => {
+    const asker = event.target.closest?.("[data-chat-question]");
+    if (!asker) return;
+    question = asker.dataset.chatQuestion;
+    toggle(true);
+    sendQuestion();
   });
 
   const add = () => document.body.append(host);

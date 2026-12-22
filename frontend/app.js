@@ -425,5 +425,18 @@ if (isEmbedded) {
 setLanguage(firstLanguage());
 $("language").value = language;
 
+if (isEmbedded) {
+  // A question the customer clicked on the store's page.
+  addEventListener("message", ({ source, data }) => {
+    if (source !== parent || data?.type !== "faq-chatbot:ask") return;
+    const question = String(data.question).slice(0, 500);
+    if (!request) return ask(question);
+    // Still answering the previous one, so leave this one ready to send.
+    $("question").value = question;
+    updateControls();
+  });
+  parent.postMessage("faq-chatbot:ready", "*");
+}
+
 // Render's free server sleeps when unused, so start waking it before the first question.
 fetch(API_BASE + "/health").catch(() => {});
