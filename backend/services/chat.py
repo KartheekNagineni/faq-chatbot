@@ -155,13 +155,21 @@ def build_messages(question, question_en, language, history):
     faq_text = "\n\n".join(
         f"Q: {f['question']}\nA: {f['answer']}" for f in faqs
     )
-    prompt = f"{SYSTEM_PROMPT}\n\nReply in {language}."
+    sections = [SYSTEM_PROMPT, f"FAQ:\n{faq_text or '(no matching entries)'}"]
+    # The list of products is long, and Groq limits tokens. A question from the FAQ
+    # itself is not about them.
+    if not exact_answer(question_en):
+        sections.insert(1, f"Products:\n{CATALOG}")
+    # Last, because the model forgot it when the long English lists came after it.
+    sections.append(f"Reply in {language}.")
+    if language != "English":
+        sections[-1] += (
+            " Use the normal script of that language, even if the customer typed it in "
+            "Latin letters. The entries above are in English, so translate what you use."
+        )
 
     return [
-        {
-            "role": "system",
-            "content": f"{prompt}\n\nProducts:\n{CATALOG}\n\nFAQ:\n{faq_text or '(no matching entries)'}",
-        },
+        {"role": "system", "content": "\n\n".join(sections)},
         *history[-HISTORY_LIMIT:],
         {"role": "user", "content": question},
     ]
@@ -178,7 +186,8 @@ async def translate_texts(texts, language):
     result = await _ask_for_json(
         TEXTS_PROMPT.format(language=language),
         json.dumps(texts, ensure_ascii=False),
-        max_tokens=4096,
+        # Groq counts what is reserved here against the limit per minute.
+        max_tokens=min(4096, 600 + 3 * sum(map(len, texts))),
     )
     translated = result.get("texts")
     if (
@@ -303,7 +312,9 @@ async def stream_answer(question, history, chosen_language=None):
             answer = f"From our FAQ: {faq['question']}\n{faq['answer']}"
             yield answer
         else:
-            if is_reusable:
+            # An English reply to a Telugu question is a slip, so do not repeat it.
+            is_slip = language in ("Hindi", "Telugu") and answer.isascii()
+            if is_reusable and not is_slip:
                 _answers[key] = (answer, answered)
                 if len(_answers) > MAX_ANSWERS:
                     _answers.popitem(last=False)
