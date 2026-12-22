@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Chatbot insights</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="config.js"></script>
+</head>
+<body>
+  <main class="owner">
+    <h1>Chatbot insights</h1>
+    <p>What customers asked in the last 30 days, and where the FAQ falls short.</p>
+
+    <form id="login">
+      <input id="password" type="password" placeholder="Admin password" aria-label="Admin password" autocomplete="current-password" required>
+      <button>Show insights</button>
+    </form>
+    <p id="problem" role="alert"></p>
+
+    <div id="report" hidden>
+      <dl class="totals">
+        <div><dt>Questions</dt><dd id="questions"></dd></div>
+        <div><dt>Not answered</dt><dd id="unanswered"></dd></div>
+        <div><dt>Rated helpful</dt><dd id="helpful"></dd></div>
+        <div><dt>Rated not helpful</dt><dd id="unhelpful"></dd></div>
+      </dl>
+      <h2>Missing from the FAQ</h2>
+      <p>The chatbot found no answer to these. Questions in other languages are shown in English.</p>
+      <ul id="missing"></ul>
+      <h2>Answers that didn't help</h2>
+      <ul id="disliked"></ul>
+    </div>
+  </main>
+  <script src="admin.js"></script>
+</body>
+</html>

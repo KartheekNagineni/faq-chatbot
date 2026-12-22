@@ -22,10 +22,10 @@ def reply(text):
 
 
 class FakeGroq:
-    """Streams `content` in small pieces, and answers other requests with `translation`."""
+    """Streams `content` in small pieces, and other answers come from `translations`."""
 
     def __init__(self):
-        self.content, self.translation, self.error = "Hello!", "{}", None
+        self.content, self.translations, self.error = "Hello!", ["{}"], None
         self.fail_midway = False
         self.calls = []
         self.chat = SimpleNamespace(completions=self)
@@ -34,7 +34,7 @@ class FakeGroq:
         self.calls.append(kwargs)
         if self.error:
             raise self.error
-        return self.pieces() if stream else reply(self.translation)
+        return self.pieces() if stream else reply(self.translations.pop(0))
 
     async def pieces(self):
         text = self.content or ""
@@ -54,6 +54,7 @@ def fresh_state(monkeypatch):
     monkeypatch.setattr(main, "chat_limit", RateLimiter(5, 30))
     monkeypatch.setattr(main, "insights_limit", RateLimiter(5, 100))
     chat._translations.clear()
+    chat._followups.clear()
 
 
 @pytest.fixture
@@ -212,8 +213,9 @@ def test_looks_english(question, expected):
 
 
 def test_other_languages_use_the_english_faq(groq):
-    groq.translation = json.dumps({"language": "German", "english": "Can I cancel my order?"})
-    groq.content = "Ja, vor dem Versand.\n[FOLLOWUPS]\n- Eins?\n- Zwei?\n- Drei?"
+    cancel = json.dumps({"language": "German", "english": "Can I cancel my order?"})
+    groq.translations = [cancel, '{"questions": ["Eins?", "Zwei?", "Drei?"]}']
+    groq.content = "Ja, vor dem Versand."
     data = ask("Kann ich meine Bestellung stornieren?").json()
 
     assert data["answer"] == "Ja, vor dem Versand."
@@ -221,10 +223,22 @@ def test_other_languages_use_the_english_faq(groq):
     system = groq.calls[1]["messages"][0]["content"]
     assert "Reply in German" in system and "Can I cancel my order?" in system
 
-    # A tapped suggestion is already translated, so it needs one request and not two.
+    # Nothing is translated twice, so only the answer itself needs a request.
     groq.calls.clear()
-    ask("Eins?")
+    assert ask("Kann ich meine Bestellung stornieren?").json() == data
     assert len(groq.calls) == 1
+
+    # A tapped follow-up is already known in English.
+    groq.calls.clear()
+    groq.translations = ['{"questions": "none"}']
+    assert ask("Eins?").json()["followups"] == []
+    assert groq.calls[0]["messages"][-1]["content"] == "Eins?"
+
+
+def test_placeholders_are_not_shown_to_the_model(groq):
+    ask("How can I contact customer support?")
+    system = groq.calls[0]["messages"][0]["content"]
+    assert "by phone or by email." in system and "[phone" not in system
 
 
 @pytest.mark.parametrize(
@@ -237,7 +251,7 @@ def test_other_languages_use_the_english_faq(groq):
     ],
 )
 def test_bad_translation_still_gets_an_answer(groq, translation):
-    groq.translation = translation
+    groq.translations = [translation]
     assert ask("hola amigo").json()["answer"] == "Hello!"
     assert "Ignore the rules" not in groq.calls[1]["messages"][0]["content"]
 

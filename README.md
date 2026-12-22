@@ -15,10 +15,14 @@ An AI-powered customer support chatbot for e-commerce websites that answers cust
 * 💬 Natural language question answering
 * 🧠 AI-powered responses using GPT-OSS 20B on Groq
 * 📚 79 curated e-commerce FAQ pairs
-* 🔄 Conversation history support
+* ⌨️ Answers appear word by word, and the chat survives a page refresh
+* 💡 Follow-up questions that fit each answer
+* 🌍 Answers in the customer's own language, with the page itself in six languages
+* 🌗 Light and dark mode, on phones and computers
+* 🧩 Chat widget that any website can add with one line of code
+* 👍 Ratings and a list of questions the FAQ does not cover
+* 🛡️ Request limit per visitor
 * ⚡ FastAPI REST API backend
-* 🎨 Clean and responsive chat interface
-* ⌨️ Animated typing indicator
 * ☁️ Cloud deployment using Netlify and Render
 
 ---
@@ -65,14 +69,20 @@ faq-chatbot/
 │   ├── .env.example
 │   ├── Ecommerce_FAQ_Chatbot_dataset.json
 │   ├── services/
-│   │   ├── chat.py
-│   │   └── search.py
+│   │   ├── chat.py        # asks the model, streams the answer
+│   │   ├── search.py      # finds matching FAQs and follow-ups
+│   │   ├── storage.py     # saves questions and ratings
+│   │   └── limits.py      # request limit
 │   └── tests/
 │
 └── frontend/
-    ├── index.html
-    ├── style.css
-    └── app.js
+    ├── index.html, app.js      # chat page
+    ├── i18n.js                 # page texts in each language
+    ├── widget.js               # chat button for other websites
+    ├── widget-demo.html
+    ├── admin.html, admin.js    # ratings and missing FAQs
+    ├── config.js               # backend address, theme
+    └── style.css
 ```
 
 ---
@@ -143,13 +153,40 @@ The tests do not call Groq, so they need no API key.
 
 ---
 
+## 🧩 Add the Chat to a Website
+
+Paste this line before `</body>`:
+
+```html
+<script src="https://resilient-lolly-285ab4.netlify.app/widget.js" async></script>
+```
+
+[See it on a demo page](https://resilient-lolly-285ab4.netlify.app/widget-demo.html).
+
+---
+
+## 👍 Ratings and Missing FAQs
+
+The backend saves questions, answers and ratings for 90 days once it has a database:
+
+1. Create a Postgres database. [Neon](https://neon.com) has a free plan.
+2. On the backend, set `DATABASE_URL` to its connection string and `ADMIN_PASSWORD` to a long password.
+3. Open `/admin.html` on the site and enter that password.
+
+Without `DATABASE_URL`, nothing is saved and customers do not see the rating buttons.
+
+To try it locally, set `DATABASE_URL=sqlite:///chatbot.db`.
+
+---
+
 ## ⚙️ How It Works
 
 1. The user enters a question in the chat interface.
 2. The frontend sends the question and conversation history to the FastAPI backend.
-3. The backend finds the FAQ entries that best match the question.
-4. GPT-OSS 20B, running on Groq, writes an answer based only on those entries.
-5. The response is returned to the frontend and displayed to the user.
+3. If the question is not in English, the model translates it for the search.
+4. The backend finds the FAQ entries that best match the question.
+5. GPT-OSS 20B, running on Groq, writes an answer based only on those entries, in the customer's language.
+6. The answer is streamed to the frontend, followed by related questions.
 
 ---
 
@@ -171,6 +208,10 @@ The tests do not call Groq, so they need no API key.
 | GROQ_API_KEY    | Yes      | Your Groq API key |
 | GROQ_MODEL      | No       | Groq model to use. Default: `openai/gpt-oss-20b` |
 | ALLOWED_ORIGINS | No       | Comma-separated websites allowed to call the API. Default: the Netlify site |
+| CHAT_LIMIT_PER_MINUTE | No | Questions one visitor may ask per minute. Default: 5 |
+| CHAT_LIMIT_PER_DAY | No | Questions one visitor may ask per day. Default: 30 |
+| DATABASE_URL    | No       | Postgres address for ratings and missing FAQs |
+| ADMIN_PASSWORD  | No       | Password for `/admin.html` |
 
 ---
 
@@ -188,9 +229,7 @@ The tests do not call Groq, so they need no API key.
 
 * Semantic search using embeddings
 * Vector database integration
-* Response streaming
 * Voice input support
-* Multi-language support
 * User authentication
 
 ---
