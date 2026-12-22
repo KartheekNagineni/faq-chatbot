@@ -28,12 +28,12 @@
 [hidden] { display: none !important; }
 
 body {
-  font: 400 16px/1.55 Figtree, system-ui, sans-serif;
+  font: 400 16px/1.55 Figtree, "Noto Sans Telugu", system-ui, sans-serif;
   color: var(--ink);
   background: var(--ground);
 }
 
-h1, h2 { font-family: "Bricolage Grotesque", Figtree, system-ui, sans-serif; font-weight: 600; }
+h1, h2 { font-family: "Bricolage Grotesque", Figtree, "Noto Sans Telugu", system-ui, sans-serif; font-weight: 600; }
 button, select, textarea, input { font: inherit; color: inherit; }
 button, select { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
@@ -87,6 +87,8 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 
 #welcome { margin-block: auto; padding-block: 24px; }
 #welcome h2 { font-size: clamp(28px, 6vw, 44px); line-height: 1.1; letter-spacing: -0.02em; text-wrap: balance; }
+/* Hindi and Telugu letters have marks above and below them. */
+:is(:lang(hi), :lang(te)) #welcome h2 { line-height: 1.35; letter-spacing: 0; }
 #topics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; margin-top: 28px; }
 #topics button {
   padding: 14px 16px;

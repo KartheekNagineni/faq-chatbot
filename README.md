@@ -17,7 +17,7 @@ An AI-powered customer support chatbot for e-commerce websites that answers cust
 * 📚 79 curated e-commerce FAQ pairs
 * ⌨️ Answers appear word by word, and the chat survives a page refresh
 * 💡 Follow-up questions that fit each answer
-* 🌍 Answers in the customer's own language, with the page itself in six languages
+* 🌍 Answers in the customer's own language, with the page itself in seven languages, including Telugu
 * 🌗 Light and dark mode, on phones and computers
 * 🧩 Chat widget that any website can add with one line of code
 * 👍 Ratings and a list of questions the FAQ does not cover
