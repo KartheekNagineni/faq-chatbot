@@ -40,6 +40,15 @@ SYNONYMS = {
     "agent": ["contact"],
 }
 
+# Suggested when too few FAQs are related to the question.
+POPULAR_QUESTIONS = [
+    "How can I track my order?",
+    "What is your return policy?",
+    "How long does shipping take?",
+    "What payment methods do you accept?",
+    "How can I contact customer support?",
+]
+
 
 def _stem(word):
     for suffix in ("ing", "ed", "es", "s"):
@@ -55,9 +64,12 @@ def _stem(word):
     return word
 
 
+def _words(text):
+    return re.findall(r"\w+", text.lower())
+
+
 def tokenize(text):
-    words = re.findall(r"[a-z0-9]+", text.lower())
-    return [_stem(w) for w in words if w not in STOPWORDS]
+    return [_stem(w) for w in _words(text) if w not in STOPWORDS]
 
 
 _SYNONYMS = {
@@ -95,3 +107,37 @@ def search_faq(question, limit=5):
 
     results.sort(reverse=True, key=lambda r: r[0])
     return [faq for _, faq in results[:limit]]
+
+
+def looks_english(question):
+    """True if at least half of the words are ones the FAQ or its search knows."""
+    words = _words(question)
+    known = [
+        w
+        for w in words
+        if w in STOPWORDS or _stem(w) in _DOC_FREQUENCY or _stem(w) in _SYNONYMS
+    ]
+    return len(known) * 2 >= len(words)
+
+
+def _overlap(a, b):
+    return len(a & b) / len(a | b)
+
+
+def suggest_followups(question, asked=(), limit=3):
+    """Return related FAQ questions the customer has not asked yet."""
+    ranked = search_faq(question, limit=15)
+    # The best match is what the answer is about, so it is not a follow-up.
+    seen = [set(tokenize(q)) for q in [question, *asked]]
+    seen += [set(tokenize(faq["question"])) for faq in ranked[:1]]
+
+    suggestions = []
+    for text in [faq["question"] for faq in ranked[1:]] + POPULAR_QUESTIONS:
+        words = set(tokenize(text))
+        # The FAQ has many near copies, such as twelve about returning a product.
+        if all(_overlap(words, other) < 0.5 for other in seen):
+            suggestions.append(text)
+            seen.append(words)
+        if len(suggestions) == limit:
+            break
+    return suggestions
