@@ -2,10 +2,11 @@ import json
 import logging
 import os
 import re
+import time
 from collections import OrderedDict
 
 from dotenv import load_dotenv
-from groq import AsyncGroq, BadRequestError, GroqError
+from groq import AsyncGroq, BadRequestError, GroqError, RateLimitError
 
 from services.products import CATALOG
 from services.search import (
@@ -23,6 +24,9 @@ load_dotenv()
 logger = logging.getLogger("uvicorn.error")
 
 MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+# Groq limits each model on its own, so this one takes over while the first is full.
+FALLBACK_MODEL = os.getenv("GROQ_FALLBACK_MODEL", "openai/gpt-oss-120b")
+SKIP_FULL_MODEL_FOR = 10 * 60
 HISTORY_LIMIT = 6
 
 # The model starts its reply with this when it was given no answer.
@@ -66,6 +70,7 @@ LANGUAGES = {
 }
 
 _client = None
+_full_until = 0  # when to try the first model again
 
 # Translated follow-up -> (language, English original). Tapping one of these buttons
 # then needs no translation request.
@@ -90,17 +95,30 @@ def get_client():
         api_key = os.getenv("GROQ_API_KEY")
         if not api_key:
             raise ChatUnavailable("GROQ_API_KEY is not set")
-        _client = AsyncGroq(api_key=api_key, timeout=30, max_retries=1)
+        _client = AsyncGroq(api_key=api_key, timeout=30, max_retries=0)
     return _client
 
 
-def _ask_model(messages, **options):
-    if "gpt-oss" in MODEL:
+async def _ask_model(messages, **options):
+    global _full_until
+    if not FALLBACK_MODEL:
+        return await _ask(MODEL, messages, **options)
+    if time.monotonic() >= _full_until:
+        try:
+            return await _ask(MODEL, messages, **options)
+        except RateLimitError as err:
+            logger.warning("Using %s, because %s is full: %s", FALLBACK_MODEL, MODEL, err)
+            _full_until = time.monotonic() + SKIP_FULL_MODEL_FOR
+    return await _ask(FALLBACK_MODEL, messages, **options)
+
+
+def _ask(model, messages, **options):
+    if "gpt-oss" in model:
         options["extra_body"] = {"reasoning_effort": "low", "include_reasoning": False}
     # gpt-oss models think before they answer, and that uses up tokens too.
     options.setdefault("max_tokens", 1024)
     return get_client().chat.completions.create(
-        model=MODEL, messages=messages, temperature=0, **options
+        model=model, messages=messages, temperature=0, **options
     )
 
 
