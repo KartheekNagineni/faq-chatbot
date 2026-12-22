@@ -6,6 +6,7 @@ const TEXTS = {
     name: "Support Assistant",
     subtitle: "AI help with your order",
     headline: "What can we help you with?",
+    greeting: "Hi! Ask me anything about orders, shipping, returns or payments.",
     topics: [
       ["Orders", "How can I track my order?"],
       ["Shipping", "How long does shipping take?"],
@@ -35,6 +36,7 @@ const TEXTS = {
     name: "Asistente de ayuda",
     subtitle: "Ayuda con tu pedido mediante IA",
     headline: "¿En qué podemos ayudarte?",
+    greeting: "¡Hola! Pregúntame lo que quieras sobre pedidos, envíos, devoluciones o pagos.",
     topics: [
       ["Pedidos", "¿Cómo puedo seguir mi pedido?"],
       ["Envíos", "¿Cuánto tarda el envío?"],
@@ -64,6 +66,7 @@ const TEXTS = {
     name: "Assistant client",
     subtitle: "Une IA pour vos commandes",
     headline: "Comment pouvons-nous vous aider ?",
+    greeting: "Bonjour ! Posez-moi vos questions sur les commandes, la livraison, les retours ou le paiement.",
     topics: [
       ["Commandes", "Comment suivre ma commande ?"],
       ["Livraison", "Combien de temps prend la livraison ?"],
@@ -93,6 +96,7 @@ const TEXTS = {
     name: "Kundenassistent",
     subtitle: "KI-Hilfe zu deiner Bestellung",
     headline: "Wobei können wir dir helfen?",
+    greeting: "Hallo! Frag mich alles zu Bestellungen, Versand, Rückgabe oder Zahlung.",
     topics: [
       ["Bestellungen", "Wie kann ich meine Bestellung verfolgen?"],
       ["Versand", "Wie lange dauert der Versand?"],
@@ -122,6 +126,7 @@ const TEXTS = {
     name: "Asiakaspalveluavustaja",
     subtitle: "Tekoäly auttaa tilauksesi kanssa",
     headline: "Miten voimme auttaa?",
+    greeting: "Hei! Kysy minulta tilauksista, toimituksesta, palautuksista tai maksamisesta.",
     topics: [
       ["Tilaukset", "Miten voin seurata tilaustani?"],
       ["Toimitus", "Kuinka kauan toimitus kestää?"],
@@ -151,6 +156,7 @@ const TEXTS = {
     name: "सहायता असिस्टेंट",
     subtitle: "आपके ऑर्डर के लिए AI सहायता",
     headline: "हम आपकी क्या मदद कर सकते हैं?",
+    greeting: "नमस्ते! ऑर्डर, शिपिंग, वापसी या भुगतान के बारे में कुछ भी पूछें।",
     topics: [
       ["ऑर्डर", "मैं अपना ऑर्डर कैसे ट्रैक करूँ?"],
       ["शिपिंग", "शिपिंग में कितना समय लगता है?"],
@@ -180,6 +186,7 @@ const TEXTS = {
     name: "సహాయ అసిస్టెంట్",
     subtitle: "మీ ఆర్డర్ కోసం AI సహాయం",
     headline: "మీకు ఎలా సహాయం చేయగలం?",
+    greeting: "నమస్తే! ఆర్డర్లు, డెలివరీ, రిటర్న్‌లు లేదా చెల్లింపుల గురించి ఏదైనా అడగండి.",
     topics: [
       ["ఆర్డర్లు", "నా ఆర్డర్‌ను ఎలా ట్రాక్ చేయాలి?"],
       ["డెలివరీ", "డెలివరీకి ఎంత సమయం పడుతుంది?"],
