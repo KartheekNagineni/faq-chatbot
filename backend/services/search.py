@@ -11,6 +11,10 @@ DATASET_PATH = Path(__file__).parent.parent / "Ecommerce_FAQ_Chatbot_dataset.jso
 with open(DATASET_PATH, encoding="utf-8") as f:
     FAQS = json.load(f)["questions"]
 
+for faq in FAQS:
+    # The dataset has "[phone number]" and similar where a store fills in its own.
+    faq["answer"] = re.sub(r"( at)? \[[^\]]+\]", "", faq["answer"])
+
 FAQ_QUESTIONS = {faq["question"] for faq in FAQS}
 
 STOPWORDS = set(
@@ -94,6 +98,30 @@ _PRODUCT_WORDS = set(tokenize(CATALOG))
 def _weight(word):
     """Rare words such as "track" say more than common ones such as "product"."""
     return math.log(1 + len(FAQS) / _DOC_FREQUENCY[word])
+
+
+def normalize(question):
+    """The same text for questions that differ only in capitals and punctuation."""
+    return " ".join(_words(question))
+
+
+_FAQ_ANSWERS = {normalize(faq["question"]): faq["answer"] for faq in FAQS}
+
+
+def exact_answer(question):
+    """The answer to a question that is in the FAQ itself, such as a suggested one."""
+    return _FAQ_ANSWERS.get(normalize(question))
+
+
+def closest_faq(question):
+    """The best match, or None if it is about too little of the question."""
+    words = tokenize(question)
+    matches = search_faq(question, limit=1)
+    if not matches:
+        return None
+    topic = set(tokenize(matches[0]["question"]))
+    covered = [w for w in words if topic.intersection([w, *_SYNONYMS.get(w, [])])]
+    return matches[0] if len(covered) * 2 >= len(words) else None
 
 
 def search_faq(question, limit=5):

@@ -57,6 +57,7 @@ def fresh_state(monkeypatch):
     monkeypatch.setattr(main, "insights_limit", RateLimiter(5, 100))
     chat._translations.clear()
     chat._followups.clear()
+    chat._answers.clear()
 
 
 @pytest.fixture
@@ -247,10 +248,10 @@ def test_other_languages_use_the_english_faq(groq):
     system = groq.calls[1]["messages"][0]["content"]
     assert "Reply in German" in system and "Can I cancel my order?" in system
 
-    # Nothing is translated twice, so only the answer itself needs a request.
+    # The same question again needs no request at all.
     groq.calls.clear()
     assert ask("Kann ich meine Bestellung stornieren?").json() == data
-    assert len(groq.calls) == 1
+    assert groq.calls == []
 
     # A tapped follow-up is already known in English.
     groq.calls.clear()
@@ -260,7 +261,7 @@ def test_other_languages_use_the_english_faq(groq):
 
 
 def test_placeholders_are_not_shown_to_the_model(groq):
-    ask("How can I contact customer support?")
+    ask("how to contact support")
     system = groq.calls[0]["messages"][0]["content"]
     assert "by phone or by email." in system and "[phone" not in system
 
@@ -283,7 +284,6 @@ def test_bad_translation_still_gets_an_answer(groq, translation):
 def test_visitors_are_limited_per_minute(groq):
     assert [ask("hi").status_code for _ in range(6)] == [200] * 5 + [429]
     assert int(ask("hi").headers["retry-after"]) > 0
-    assert len(groq.calls) == 5
 
 
 def test_limit_is_per_visitor_behind_render(groq, monkeypatch):
@@ -370,8 +370,7 @@ def test_chosen_language_applies_to_english_questions(groq):
     assert '"language": "te", "question_language": "en"' in res.text
 
     # The same question on an English page is still answered in English.
-    ask("Can I cancel my order?", language="en")
-    assert "Reply in English." in groq.calls[-1]["messages"][0]["content"]
+    assert ask("Can I cancel my order?", language="en").json()["answer"].startswith("You can")
 
 
 def test_question_in_another_language_beats_the_chosen_one(groq):
@@ -398,3 +397,46 @@ def test_translate(groq):
 def test_translate_rejects_bad_requests(groq, texts, language):
     assert translate(texts, language).status_code == 422
     assert groq.calls == []
+
+
+def test_faq_questions_need_no_ai(groq):
+    history = [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "Hello!"}]
+    answer = ask("how can I track my order", history=history).json()["answer"]
+    assert answer.startswith("You can track your order by logging into your account")
+    assert "[" not in ask("How can I contact customer support?").json()["answer"]
+    assert groq.calls == []
+
+
+def test_answers_are_remembered(groq, database):
+    groq.content = "[UNSURE] Not sure."
+    first = ask("Do you sell bikes?").json()
+    groq.content = "Something else"
+    again = ask("do you sell bikes").json()
+    assert again["answer"] == first["answer"] == "Not sure."
+    assert len(groq.calls) == 1
+    # Each customer can still rate, and the question is still counted.
+    assert again["id"] != first["id"]
+    assert insights().json()["unanswered"] == 2
+
+
+def test_answers_that_depend_on_the_chat_are_not_remembered(groq):
+    history = [{"role": "user", "content": "Do you ship abroad?"}]
+    ask("how long?", history=history)
+    ask("how long?", history=history)
+    ask("how long?")
+    assert len(groq.calls) == 3
+
+
+def test_closest_faq_when_the_ai_is_full(groq):
+    groq.error = GroqError("rate limit")
+    res = client.post("/api/chat/stream", json={"question": "When will my parcel come?"})
+    assert "From our FAQ: How long does shipping take?" in res.text
+    # That was only a stopgap, so the AI answers once it is back.
+    groq.error = None
+    assert ask("When will my parcel come?").json()["answer"] == "Hello!"
+
+
+@pytest.mark.parametrize("question", ["which backpack fits a laptop?", "do you sell bikes"])
+def test_no_unrelated_faq_when_the_ai_is_full(groq, question):
+    groq.error = GroqError("rate limit")
+    assert ask(question).status_code == 503

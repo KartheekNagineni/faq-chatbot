@@ -203,6 +203,8 @@ To try it locally, set `DATABASE_URL=sqlite:///chatbot.db`.
 5. GPT-OSS 20B, running on Groq, writes an answer based only on those entries and the store's product list, in the customer's language.
 6. The answer is streamed to the frontend, followed by related questions.
 
+Groq limits how many requests an account may send per day. To save them, questions that are in the FAQ itself get its answer directly, and other first questions are remembered until the server restarts. If Groq still refuses, the closest FAQ entry is shown when there is a good match.
+
 ---
 
 ## 💡 Sample Questions
