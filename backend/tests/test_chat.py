@@ -357,6 +357,7 @@ def test_chosen_language_applies_to_english_questions(groq):
 def test_question_in_another_language_beats_the_chosen_one(groq):
     groq.translations = ['{"language": "German", "english": "Can I cancel?"}', "{}"]
     ask("Kann ich stornieren?", language="te")
+    assert "set the page to Telugu" in groq.calls[0]["messages"][0]["content"]
     assert "Reply in German." in groq.calls[1]["messages"][0]["content"]
 
 

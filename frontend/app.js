@@ -2,6 +2,14 @@ const HISTORY_LIMIT = 6;
 const WAKING_AFTER = 5000;
 const WORD_DELAY = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 28;
 
+// In the order of the topics in i18n.js: a parcel, a truck, a way back and a card.
+const TOPIC_ICONS = [
+  "M3.5 8 12 3.5 20.5 8v8.5L12 21l-8.5-4.5ZM3.5 8l8.5 4.5L20.5 8M12 12.5V21",
+  "M2 6h12v10.5H2ZM14 10h4l4 3.5v3h-8M8.5 17.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm11 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z",
+  "M8.5 14 4 9.5 8.5 5M4 9.5h10a5.5 5.5 0 0 1 0 11h-3",
+  "M4.5 5h15A2.5 2.5 0 0 1 22 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 16.5v-9A2.5 2.5 0 0 1 4.5 5ZM2 10h20M6 15h4",
+];
+
 const params = new URLSearchParams(location.search);
 const isEmbedded = params.has("embed");
 const $ = (id) => document.getElementById(id);
@@ -54,8 +62,9 @@ function setLanguage(code) {
     else node.title = label;
   }
   $("topics").replaceChildren(
-    ...t("topics").map(([title, question]) => {
+    ...t("topics").map(([title, question], i) => {
       const node = element("button");
+      node.innerHTML = `<svg viewBox="0 0 24 24"><path d="${TOPIC_ICONS[i]}"/></svg>`;
       node.append(element("b", "", title), element("span", "", question));
       node.addEventListener("click", () => ask(question));
       return node;
@@ -73,9 +82,14 @@ function firstLanguage() {
 
 function addMessage(role, content) {
   const node = element("div", "message " + role);
+  const bubble = element("div", "bubble");
   const text = element("p", "", content);
   text.dir = "auto";
-  node.append(text);
+  bubble.append(text);
+  node.append(bubble);
+  if (role === "assistant") {
+    node.insertAdjacentHTML("afterbegin", '<svg class="avatar"><use href="#bag"/></svg>');
+  }
   $("messages").append(node);
   return node;
 }
@@ -106,7 +120,7 @@ function addRating(node, message) {
     };
     row.append(element("span", "", t("helpful")), button(t("yes"), rate(true)), button(t("no"), rate(false)));
   }
-  node.querySelector("p").after(row);
+  node.querySelector(".bubble").after(row);
 }
 
 function addFollowups(node, message) {
@@ -135,7 +149,7 @@ function render() {
 
 function updateControls() {
   const isEmpty = !$("messages").hasChildNodes();
-  $("welcome").hidden = !isEmpty;
+  document.body.classList.toggle("empty", isEmpty);
   $("clear").hidden = isEmpty;
   $("send").disabled = Boolean(request) || !$("question").value.trim();
 }
@@ -192,8 +206,8 @@ async function* readEvents(response) {
 }
 
 function showError(question, userNode, node, text) {
-  node.className = "message error";
-  node.replaceChildren(element("p", "", text));
+  node.className = "message assistant error";
+  node.querySelector(".bubble").replaceChildren(element("p", "", text));
   const row = element("div", "extras");
   row.append(
     button(t("retry"), () => {
@@ -217,7 +231,8 @@ async function ask(question) {
   const node = addMessage("assistant", "");
   const text = node.querySelector("p");
   const waiting = element("div", "waiting", t("thinking"));
-  node.prepend(waiting);
+  text.before(waiting);
+  node.classList.add("thinking");
   const wakingTimer = setTimeout(() => (waiting.textContent = t("waking")), WAKING_AFTER);
   const writer = wordWriter(text);
   $("messages").setAttribute("aria-busy", "true");
@@ -246,6 +261,7 @@ async function ask(question) {
       if (event.error) throw new Error(event.error);
       if (event.text) {
         waiting.remove();
+        node.classList.remove("thinking");
         content += event.text;
         writer.write(event.text);
       }
