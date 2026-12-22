@@ -1,87 +1,74 @@
+import os
+
 from dotenv import load_dotenv
+from groq import AsyncGroq
+
+from services.search import search_faq
+
 load_dotenv()
 
-import os
-import json
-from groq import Groq
+MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+HISTORY_LIMIT = 6
 
-client = Groq(api_key=os.getenv("GROQ_API_KEY"))
+SYSTEM_PROMPT = """You are a friendly customer support assistant for an online store.
 
-DATASET_PATH = os.path.join(
-    os.path.dirname(__file__),
-    "..",
-    "Ecommerce_FAQ_Chatbot_dataset.json"
-)
+Answer using only the FAQ entries below. Keep answers to one to three short \
+sentences in plain text, without Markdown. If the FAQ does not cover the question, \
+say you are not sure and suggest contacting customer support. Never invent \
+policies, prices or dates. You may reply to greetings and thanks normally.
 
-with open(DATASET_PATH, encoding="utf-8") as f:
-    data = json.load(f)
+FAQ:
+"""
 
-FAQS = data["questions"]
+_client = None
 
 
-def search_faq(question):
+class ChatUnavailable(Exception):
+    """The AI service could not produce an answer."""
 
-    question = question.lower()
 
-    results = []
+def get_client():
+    global _client
+    if _client is None:
+        api_key = os.getenv("GROQ_API_KEY")
+        if not api_key:
+            raise ChatUnavailable("GROQ_API_KEY is not set")
+        _client = AsyncGroq(api_key=api_key, timeout=30)
+    return _client
 
-    for faq in FAQS:
 
-        text = (faq["question"] + " " + faq["answer"]).lower()
+def build_messages(user_question, history):
+    faqs = search_faq(user_question)
 
-        score = 0
+    # A follow-up such as "how long does it take?" needs the previous question too.
+    previous = [m["content"] for m in history if m["role"] == "user"]
+    if previous:
+        faqs += [f for f in search_faq(previous[-1], limit=3) if f not in faqs]
 
-        for word in question.split():
-            if word in text:
-                score += 1
+    faq_text = "\n\n".join(f"Q: {f['question']}\nA: {f['answer']}" for f in faqs)
 
-        if score > 0:
-            results.append((score, faq))
-
-    results.sort(reverse=True, key=lambda x: x[0])
-
-    return [faq for _, faq in results[:5]]
+    return [
+        {"role": "system", "content": SYSTEM_PROMPT + (faq_text or "(no matching entries)")},
+        *history[-HISTORY_LIMIT:],
+        {"role": "user", "content": user_question},
+    ]
 
 
 async def get_answer(user_question, history):
-
-    faqs = search_faq(user_question)
-
-    faq_text = ""
-
-    for faq in faqs:
-
-        faq_text += f"Q: {faq['question']}\n"
-        faq_text += f"A: {faq['answer']}\n\n"
-
-    messages = [
-        {
-            "role": "system",
-            "content":
-            "Answer ONLY using the FAQ below.\n\n"
-            + faq_text
-        }
-    ]
-
-    messages.extend(history[-2:])
-
-    messages.append(
-        {
-            "role": "user",
-            "content": user_question
-        }
-    )
-
-    response = client.chat.completions.create(
-
-        model="openai/gpt-oss-20b",
-
-        messages=messages,
-
+    response = await get_client().chat.completions.create(
+        model=MODEL,
+        messages=build_messages(user_question, history),
         temperature=0,
-
-        max_tokens=80
-
+        # gpt-oss models think before they answer, and that uses up tokens too.
+        max_tokens=1024,
+        extra_body=(
+            {"reasoning_effort": "low", "include_reasoning": False}
+            if "gpt-oss" in MODEL
+            else None
+        ),
     )
 
-    return response.choices[0].message.content.strip()
+    answer = (response.choices[0].message.content or "").strip()
+    if not answer:
+        raise ChatUnavailable("The model returned an empty answer")
+    return answer
