@@ -4,6 +4,8 @@ import re
 from collections import Counter
 from pathlib import Path
 
+from services.products import CATALOG
+
 DATASET_PATH = Path(__file__).parent.parent / "Ecommerce_FAQ_Chatbot_dataset.json"
 
 with open(DATASET_PATH, encoding="utf-8") as f:
@@ -86,6 +88,9 @@ _INDEX = [
 _DOC_FREQUENCY = Counter(word for q, a, _ in _INDEX for word in q | a)
 
 
+_PRODUCT_WORDS = set(tokenize(CATALOG))
+
+
 def _weight(word):
     """Rare words such as "track" say more than common ones such as "product"."""
     return math.log(1 + len(FAQS) / _DOC_FREQUENCY[word])
@@ -118,15 +123,15 @@ def looks_english(question):
     """True if enough of the words are ones the FAQ or its search knows.
 
     "naa order cancel cheyyacha" is Telugu in Latin letters. Half of it is known, but
-    unlike "do you sell bikes" it has no small English words.
+    unlike "do you sell bikes" it has no small English words. Without those, words such
+    as "laptop" say little, because people use them in any language.
     """
     words = _words(question)
     small = [w for w in words if w in STOPWORDS]
-    known = small + [
-        w
-        for w in words
-        if w not in STOPWORDS and (_stem(w) in _DOC_FREQUENCY or _stem(w) in _SYNONYMS)
-    ]
+    vocabulary = _DOC_FREQUENCY.keys() | _SYNONYMS.keys()
+    if small:
+        vocabulary |= _PRODUCT_WORDS
+    known = small + [w for w in words if w not in STOPWORDS and _stem(w) in vocabulary]
     share = len(known) / len(words) if words else 1
     return share > 0.5 or (share == 0.5 and bool(small))
 

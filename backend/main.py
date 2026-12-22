@@ -136,7 +136,8 @@ def chat_error(err):
 
 @app.get("/health")
 def health():
-    return {"status": "running"}
+    # Render sets this to the commit it runs, which shows whether a deploy has finished.
+    return {"status": "running", "version": os.getenv("RENDER_GIT_COMMIT")}
 
 
 @app.post("/api/chat")

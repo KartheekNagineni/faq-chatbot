@@ -11,6 +11,7 @@ from groq import GroqError
 import main
 from services import chat, storage
 from services.limits import RateLimiter
+from services.products import PRODUCTS
 from services.search import looks_english, search_faq, suggest_followups
 
 client = TestClient(main.app)
@@ -157,9 +158,23 @@ def test_missing_api_key_returns_503(monkeypatch):
     assert client.post("/api/chat", json={"question": "hi"}).status_code == 503
 
 
-def test_health_and_chat_page():
-    assert client.get("/health").json() == {"status": "running"}
+def test_health_and_chat_page(monkeypatch):
+    monkeypatch.setenv("RENDER_GIT_COMMIT", "abc")
+    assert client.get("/health").json() == {"status": "running", "version": "abc"}
     assert "Support Assistant" in client.get("/").text
+
+
+def test_model_knows_the_bags(groq):
+    ask("which backpack fits a laptop?")
+    assert len(groq.calls) == 1  # taken for English, so not translated first
+    system = groq.calls[0]["messages"][0]["content"]
+    assert "Everyday Backpack (Backpacks), 69 euros." in system
+    assert "fits a 15-inch laptop" in system
+
+
+def test_store_page_shows_the_same_bags():
+    page = (main.FRONTEND_DIR / "products.js").read_text(encoding="utf-8")
+    assert json.loads(page.split("const PRODUCTS = ")[1].rstrip().rstrip(";")) == PRODUCTS
 
 
 def test_stream_sends_the_answer_in_pieces(groq):
@@ -207,6 +222,9 @@ def test_followups_are_related_new_and_different():
         ("my coupon is not working", True),
         ("hi", True),
         ("do you sell bikes", True),
+        ("which backpack fits a laptop?", True),
+        ("laptop ki e backpack manchidi", False),
+        ("backpack price entha", False),
         ("wie kann ich meine Bestellung verfolgen", False),
         ("voinko palauttaa tuotteen", False),
         ("मेरा ऑर्डर कहाँ है", False),
