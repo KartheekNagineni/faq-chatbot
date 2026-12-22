@@ -1,7 +1,9 @@
 import json
 import logging
 import os
+import re
 import secrets
+import time
 import uuid
 from pathlib import Path
 from typing import List, Literal, Optional
@@ -125,9 +127,16 @@ async def answer_events(req, request):
         }
 
 
+last_limit = {}
+
+
 def chat_error(err):
     logger.error("Chat request failed: %s", err)
     if isinstance(err, RateLimitError):
+        # Groq names the limit, such as "tokens per day (TPD)". The rest of its message
+        # has account details, so only this part is shown.
+        name = re.search(r"\b[RT]P[MD]\b", str(err))
+        last_limit.update(limit=name and name[0], at=int(time.time()))
         detail = "The assistant is very busy right now. Please try again later."
     else:
         detail = "The assistant is unavailable right now. Please try again in a moment."
@@ -137,7 +146,11 @@ def chat_error(err):
 @app.get("/health")
 def health():
     # Render sets this to the commit it runs, which shows whether a deploy has finished.
-    return {"status": "running", "version": os.getenv("RENDER_GIT_COMMIT")}
+    return {
+        "status": "running",
+        "version": os.getenv("RENDER_GIT_COMMIT"),
+        "last_groq_limit": last_limit or None,
+    }
 
 
 @app.post("/api/chat")

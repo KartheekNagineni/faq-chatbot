@@ -4,9 +4,10 @@ import time
 import uuid
 from types import SimpleNamespace
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
-from groq import GroqError
+from groq import GroqError, RateLimitError
 
 import main
 from services import chat, storage
@@ -161,7 +162,11 @@ def test_missing_api_key_returns_503(monkeypatch):
 
 def test_health_and_chat_page(monkeypatch):
     monkeypatch.setenv("RENDER_GIT_COMMIT", "abc")
-    assert client.get("/health").json() == {"status": "running", "version": "abc"}
+    assert client.get("/health").json() == {
+        "status": "running",
+        "version": "abc",
+        "last_groq_limit": None,
+    }
     assert "Support Assistant" in client.get("/").text
 
 
@@ -440,3 +445,27 @@ def test_closest_faq_when_the_ai_is_full(groq):
 def test_no_unrelated_faq_when_the_ai_is_full(groq, question):
     groq.error = GroqError("rate limit")
     assert ask(question).status_code == 503
+
+
+def test_reply_language_comes_last_and_slips_are_not_remembered(groq):
+    chat._translations["naa parcel eppudu vastundi?"] = ("Telugu", "When will my parcel come?")
+    groq.translations = ["{}", "{}"]
+    groq.content = "Usually 3-5 days."
+    ask("naa parcel eppudu vastundi?")
+    system = groq.calls[0]["messages"][0]["content"]
+    assert system.index("Reply in Telugu.") > system.index("FAQ:\n") > system.index("Products:")
+    groq.content = "సాధారణంగా 3-5 రోజులు."
+    assert ask("naa parcel eppudu vastundi?").json()["answer"] == groq.content
+
+
+def test_health_names_the_groq_limit(groq, monkeypatch):
+    monkeypatch.setattr(main, "last_limit", {})
+    request = httpx.Request("POST", "https://groq.test")
+    groq.error = RateLimitError(
+        "Limit reached for org_123 on tokens per day (TPD)",
+        response=httpx.Response(429, request=request),
+        body=None,
+    )
+    assert ask("do you sell bikes").status_code == 503
+    assert client.get("/health").json()["last_groq_limit"]["limit"] == "TPD"
+    assert "org_123" not in client.get("/health").text
