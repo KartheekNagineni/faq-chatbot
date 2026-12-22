@@ -1,0 +1,3 @@
+# Publish only the chat page, not the whole repository.
+[build]
+  publish = "frontend"
