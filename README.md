@@ -6,6 +6,8 @@ An AI-powered customer support chatbot for e-commerce websites that answers cust
 
 **Frontend:** https://resilient-lolly-285ab4.netlify.app/
 
+**Demo store with the chatbot:** https://resilient-lolly-285ab4.netlify.app/store.html
+
 **Backend:** Render
 
 ---
@@ -20,6 +22,7 @@ An AI-powered customer support chatbot for e-commerce websites that answers cust
 * 🌍 Answers in the customer's own language, with the page itself in seven languages, including Telugu
 * 🌗 Light and dark mode, on phones and computers
 * 🧩 Chat widget that any website can add with one line of code
+* 🛍️ Demo bag shop that shows the chatbot at work in an online store
 * 👍 Ratings and a list of questions the FAQ does not cover
 * 🛡️ Request limit per visitor
 * ⚡ FastAPI REST API backend
@@ -80,6 +83,8 @@ faq-chatbot/
     ├── i18n.js                 # page texts in each language
     ├── widget.js               # chat button for other websites
     ├── widget-demo.html
+    ├── store.html, store.js    # demo shop with a cart
+    ├── products.js, store.css  # its bags and design
     ├── admin.html, admin.js    # ratings and missing FAQs
     ├── config.js               # backend address, theme
     └── style.css
@@ -161,7 +166,13 @@ Paste this line before `</body>`:
 <script src="https://resilient-lolly-285ab4.netlify.app/widget.js" async></script>
 ```
 
-[See it on a demo page](https://resilient-lolly-285ab4.netlify.app/widget-demo.html).
+To open the chat with a question already asked, add `data-chat-question` to any button on the page:
+
+```html
+<button data-chat-question="How long does shipping take?">Shipping times</button>
+```
+
+[See it in a demo store](https://resilient-lolly-285ab4.netlify.app/store.html) or [on a plain page](https://resilient-lolly-285ab4.netlify.app/widget-demo.html).
 
 ---
 
