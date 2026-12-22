@@ -9,6 +9,8 @@ DATASET_PATH = Path(__file__).parent.parent / "Ecommerce_FAQ_Chatbot_dataset.jso
 with open(DATASET_PATH, encoding="utf-8") as f:
     FAQS = json.load(f)["questions"]
 
+FAQ_QUESTIONS = {faq["question"] for faq in FAQS}
+
 STOPWORDS = set(
     "a an and are as at back be been but by can could did do does for from had has have "
     "hello hey hi how i if in is it its me my of on or our please should so thank "

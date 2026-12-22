@@ -115,6 +115,9 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 }
 .message.error p { color: var(--alert); }
 
+.translating { opacity: 0.45; transition: opacity 0.2s; }
+.remark { font-size: 14px; color: var(--muted); }
+
 .extras { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; white-space: normal; }
 .rating { font-size: 14px; color: var(--muted); }
 .pill {

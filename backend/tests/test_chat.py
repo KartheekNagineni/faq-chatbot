@@ -52,6 +52,7 @@ def fresh_state(monkeypatch):
     monkeypatch.delenv("ADMIN_PASSWORD", raising=False)
     monkeypatch.delenv("RENDER", raising=False)
     monkeypatch.setattr(main, "chat_limit", RateLimiter(5, 30))
+    monkeypatch.setattr(main, "translate_limit", RateLimiter(10, 40))
     monkeypatch.setattr(main, "insights_limit", RateLimiter(5, 100))
     chat._translations.clear()
     chat._followups.clear()
@@ -217,7 +218,7 @@ def test_looks_english(question, expected):
 
 def test_other_languages_use_the_english_faq(groq):
     cancel = json.dumps({"language": "German", "english": "Can I cancel my order?"})
-    groq.translations = [cancel, '{"questions": ["Eins?", "Zwei?", "Drei?"]}']
+    groq.translations = [cancel, '{"texts": ["Eins?", "Zwei?", "Drei?"]}']
     groq.content = "Ja, vor dem Versand."
     data = ask("Kann ich meine Bestellung stornieren?").json()
 
@@ -233,7 +234,7 @@ def test_other_languages_use_the_english_faq(groq):
 
     # A tapped follow-up is already known in English.
     groq.calls.clear()
-    groq.translations = ['{"questions": "none"}']
+    groq.translations = ['{"texts": "none"}']
     assert ask("Eins?").json()["followups"] == []
     assert groq.calls[0]["messages"][-1]["content"] == "Eins?"
 
@@ -337,3 +338,42 @@ def test_insights_need_the_password(database, monkeypatch):
     assert insights("").status_code == 401
     monkeypatch.delenv("ADMIN_PASSWORD")
     assert insights("").status_code == 503
+
+
+def test_chosen_language_applies_to_english_questions(groq):
+    groq.translations = ['{"texts": ["a?", "b?", "c?"]}']
+    res = client.post(
+        "/api/chat/stream", json={"question": "Can I cancel my order?", "language": "te"}
+    )
+    assert "Reply in Telugu." in groq.calls[0]["messages"][0]["content"]
+    assert '"followups": ["a?", "b?", "c?"]' in res.text
+    assert '"language": "te", "question_language": "en"' in res.text
+
+    # The same question on an English page is still answered in English.
+    ask("Can I cancel my order?", language="en")
+    assert "Reply in English." in groq.calls[-1]["messages"][0]["content"]
+
+
+def test_question_in_another_language_beats_the_chosen_one(groq):
+    groq.translations = ['{"language": "German", "english": "Can I cancel?"}', "{}"]
+    ask("Kann ich stornieren?", language="te")
+    assert "Reply in German." in groq.calls[1]["messages"][0]["content"]
+
+
+def translate(texts, language="te"):
+    return client.post("/api/translate", json={"texts": texts, "language": language})
+
+
+def test_translate(groq):
+    groq.translations = ['{"texts": ["ఒకటి", "రెండు"]}', '{"texts": ["ఒకటి"]}', "no"]
+    assert translate(["one", "two"]).json() == {"texts": ["ఒకటి", "రెండు"]}
+    assert translate(["one", "two"]).status_code == 503  # one is missing
+    assert translate(["one"]).status_code == 503
+
+
+@pytest.mark.parametrize(
+    "texts, language", [([], "te"), (["x" * 4001], "te"), (["x"] * 21, "te"), (["x"], "xx")]
+)
+def test_translate_rejects_bad_requests(groq, texts, language):
+    assert translate(texts, language).status_code == 422
+    assert groq.calls == []
