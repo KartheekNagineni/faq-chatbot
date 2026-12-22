@@ -110,14 +110,20 @@ def search_faq(question, limit=5):
 
 
 def looks_english(question):
-    """True if at least half of the words are ones the FAQ or its search knows."""
+    """True if enough of the words are ones the FAQ or its search knows.
+
+    "naa order cancel cheyyacha" is Telugu in Latin letters. Half of it is known, but
+    unlike "do you sell bikes" it has no small English words.
+    """
     words = _words(question)
-    known = [
+    small = [w for w in words if w in STOPWORDS]
+    known = small + [
         w
         for w in words
-        if w in STOPWORDS or _stem(w) in _DOC_FREQUENCY or _stem(w) in _SYNONYMS
+        if w not in STOPWORDS and (_stem(w) in _DOC_FREQUENCY or _stem(w) in _SYNONYMS)
     ]
-    return len(known) * 2 >= len(words)
+    share = len(known) / len(words) if words else 1
+    return share > 0.5 or (share == 0.5 and bool(small))
 
 
 def _overlap(a, b):

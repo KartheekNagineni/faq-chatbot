@@ -203,9 +203,12 @@ def test_followups_are_related_new_and_different():
         ("How do I track my order?", True),
         ("my coupon is not working", True),
         ("hi", True),
+        ("do you sell bikes", True),
         ("wie kann ich meine Bestellung verfolgen", False),
         ("voinko palauttaa tuotteen", False),
         ("मेरा ऑर्डर कहाँ है", False),
+        ("నా ఆర్డర్ ఎక్కడ ఉంది?", False),
+        ("naa order cancel cheyyacha?", False),
     ],
 )
 def test_looks_english(question, expected):
