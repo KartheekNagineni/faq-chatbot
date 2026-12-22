@@ -1,100 +1,324 @@
-// Locally the backend serves this page itself. The deployed page calls Render.
-const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
-const API_URL = (isLocal ? "" : "https://faq-chatbot-cepk.onrender.com") + "/api/chat";
 const HISTORY_LIMIT = 6;
-const chatHistory = [];
-let isSending = false;
+const WAKING_AFTER = 5000;
+const WORD_DELAY = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 28;
 
-function getTime() {
-  return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const params = new URLSearchParams(location.search);
+const isEmbedded = params.has("embed");
+const $ = (id) => document.getElementById(id);
+
+// Finished messages: { role, content } plus, for answers, { id, followups, helpful }.
+// Kept until the tab closes, so the chat survives a refresh but not on shared computers.
+let messages = load("sessionStorage", "messages") || [];
+let request = null; // AbortController of the answer being written
+let language = "en";
+
+const t = (key) => TEXTS[language][key];
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
 }
 
-function addBotMessage(text) {
-  const messages = document.getElementById("messages");
-  const row = document.createElement("div");
-  row.className = "msg-row bot";
-  row.innerHTML =
-    '<div class="avatar-sm">🛒</div>' +
-    '<div class="msg-col">' +
-      '<div class="bubble bot"></div>' +
-      '<div class="msg-time">' + getTime() + '</div>' +
-    '</div>';
-  row.querySelector(".bubble").textContent = text;
-  messages.appendChild(row);
-  messages.scrollTop = messages.scrollHeight;
-  return row;
+function button(text, onClick) {
+  const node = element("button", "pill", text);
+  node.type = "button";
+  node.addEventListener("click", onClick);
+  return node;
 }
 
-function addUserMessage(text) {
-  const messages = document.getElementById("messages");
-  const row = document.createElement("div");
-  row.className = "msg-row user";
-  row.innerHTML =
-    '<div class="msg-col">' +
-      '<div class="bubble user"></div>' +
-      '<div class="msg-time">' + getTime() + '</div>' +
-    '</div>';
-  row.querySelector(".bubble").textContent = text;
-  messages.appendChild(row);
-  messages.scrollTop = messages.scrollHeight;
+function isNearBottom() {
+  const el = $("scroller");
+  return el.scrollHeight - el.scrollTop - el.clientHeight < 80;
 }
 
-function showTyping() {
-  const messages = document.getElementById("messages");
-  const row = document.createElement("div");
-  row.className = "msg-row bot";
-  row.innerHTML =
-    '<div class="avatar-sm">🛒</div>' +
-    '<div class="msg-col">' +
-      '<div class="bubble typing">' +
-        '<div class="dots"><span></span><span></span><span></span></div>' +
-      '</div>' +
-    '</div>';
-  messages.appendChild(row);
-  messages.scrollTop = messages.scrollHeight;
-  return row;
+function scrollToBottom() {
+  $("scroller").scrollTop = $("scroller").scrollHeight;
 }
 
-async function sendMessage() {
-  const input = document.getElementById("userInput");
-  const btn = document.getElementById("sendBtn");
-  const question = input.value.trim();
-  if (!question || isSending) return;
+/* ---- Language ---- */
 
-  document.getElementById("chips").style.display = "none";
-  addUserMessage(question);
-  input.value = "";
-  isSending = true;
-  btn.disabled = true;
+function setLanguage(code) {
+  language = code;
+  document.documentElement.lang = code;
+  document.title = t("name");
+  for (const node of document.querySelectorAll("[data-text]")) {
+    node.textContent = t(node.dataset.text);
+  }
+  for (const node of document.querySelectorAll("[data-label]")) {
+    const label = t(node.dataset.label);
+    node.setAttribute("aria-label", label);
+    if (node.tagName === "TEXTAREA") node.placeholder = label;
+    else node.title = label;
+  }
+  $("topics").replaceChildren(
+    ...t("topics").map(([title, question]) => {
+      const node = element("button");
+      node.append(element("b", "", title), element("span", "", question));
+      node.addEventListener("click", () => ask(question));
+      return node;
+    })
+  );
+  if (!request) render();
+}
 
-  const typingEl = showTyping();
+function firstLanguage() {
+  const wanted = [load("localStorage", "language"), params.get("lang"), ...navigator.languages];
+  return wanted.map((code) => String(code).slice(0, 2)).find((code) => code in TEXTS) || "en";
+}
 
-  try {
-    const res = await fetch(API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question: question, history: chatHistory.slice(-HISTORY_LIMIT) })
-    });
-    if (!res.ok) throw new Error("Request failed with status " + res.status);
-    const data = await res.json();
-    typingEl.remove();
-    addBotMessage(data.answer);
-    chatHistory.push(
-      { role: "user", content: question },
-      { role: "assistant", content: data.answer }
-    );
-  } catch (err) {
-    console.error(err);
-    typingEl.remove();
-    addBotMessage("Sorry, I could not get an answer right now. Please try again in a moment.");
-  } finally {
-    isSending = false;
-    btn.disabled = false;
-    input.focus();
+/* ---- Messages ---- */
+
+function addMessage(role, content) {
+  const node = element("div", "message " + role);
+  const text = element("p", "", content);
+  text.dir = "auto";
+  node.append(text);
+  $("messages").append(node);
+  return node;
+}
+
+function addRating(node, message) {
+  const row = element("div", "extras rating");
+  if (message.helpful !== undefined) {
+    row.textContent = t("thanks");
+  } else {
+    const rate = (helpful) => async () => {
+      message.helpful = helpful;
+      row.textContent = t("thanks");
+      try {
+        const res = await fetch(API_BASE + "/api/feedback", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: message.id, helpful }),
+        });
+        if (!res.ok) throw new Error("Rating failed with status " + res.status);
+        save("sessionStorage", "messages", messages);
+      } catch (err) {
+        // Offer the buttons again instead of claiming that it was saved.
+        console.error(err);
+        delete message.helpful;
+        row.remove();
+        addRating(node, message);
+      }
+    };
+    row.append(element("span", "", t("helpful")), button(t("yes"), rate(true)), button(t("no"), rate(false)));
+  }
+  node.querySelector("p").after(row);
+}
+
+function addFollowups(node, message) {
+  if (!message.followups?.length) return;
+  const row = element("div", "extras followups");
+  row.append(...message.followups.map((question) => button(question, () => ask(question))));
+  node.append(row);
+}
+
+function render() {
+  $("messages").replaceChildren();
+  messages.forEach((message, i) => {
+    const node = addMessage(message.role, message.content);
+    if (message.id) addRating(node, message);
+    if (i === messages.length - 1) addFollowups(node, message);
+  });
+  updateControls();
+  if (messages.length) scrollToBottom();
+}
+
+function updateControls() {
+  const isEmpty = !$("messages").hasChildNodes();
+  $("welcome").hidden = !isEmpty;
+  $("clear").hidden = isEmpty;
+  $("send").disabled = Boolean(request) || !$("question").value.trim();
+}
+
+/* ---- Answers ---- */
+
+/** Shows text word by word, however large the pieces it arrives in. */
+function wordWriter(target) {
+  let waiting = "";
+  let isEnding = false;
+  let timer = null;
+  let onDone;
+  const done = new Promise((resolve) => (onDone = resolve));
+
+  function step() {
+    const word = waiting.match(/^\s*\S{1,14}/)?.[0] ?? waiting;
+    const follow = isNearBottom();
+    target.append(word);
+    waiting = waiting.slice(word.length);
+    if (follow) scrollToBottom();
+    timer = waiting ? setTimeout(step, WORD_DELAY) : null;
+    if (!waiting && isEnding) onDone();
+  }
+
+  return {
+    write(text) {
+      waiting += text;
+      if (!timer) step();
+    },
+    finish() {
+      isEnding = true;
+      if (!timer) onDone();
+      return done;
+    },
+    stop() {
+      clearTimeout(timer);
+    },
+  };
+}
+
+/** Yields the events the server sends while it writes the answer. */
+async function* readEvents(response) {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    buffer += decoder.decode(value, { stream: true });
+    const events = buffer.split("\n\n");
+    buffer = events.pop();
+    for (const event of events) yield JSON.parse(event.replace(/^data: /, ""));
   }
 }
 
-function ask(question) {
-  document.getElementById("userInput").value = question;
-  sendMessage();
+function showError(question, userNode, node, text) {
+  node.className = "message error";
+  node.replaceChildren(element("p", "", text));
+  const row = element("div", "extras");
+  row.append(
+    button(t("retry"), () => {
+      if (request) return;
+      userNode.remove();
+      node.remove();
+      ask(question);
+    })
+  );
+  node.append(row);
 }
+
+async function ask(question) {
+  question = question.trim();
+  if (!question || request) return;
+  const current = (request = new AbortController());
+
+  document.querySelectorAll(".followups").forEach((row) => row.remove());
+  const userNode = addMessage("user", question);
+  const node = addMessage("assistant", "");
+  const text = node.querySelector("p");
+  const waiting = element("div", "waiting", t("thinking"));
+  node.prepend(waiting);
+  const wakingTimer = setTimeout(() => (waiting.textContent = t("waking")), WAKING_AFTER);
+  const writer = wordWriter(text);
+  $("messages").setAttribute("aria-busy", "true");
+  updateControls();
+  scrollToBottom();
+
+  try {
+    const res = await fetch(API_BASE + "/api/chat/stream", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        question,
+        history: messages.slice(-HISTORY_LIMIT).map(({ role, content }) => ({ role, content })),
+      }),
+      signal: current.signal,
+    });
+    if (!res.ok) {
+      throw Object.assign(new Error("Request failed with status " + res.status), { status: res.status });
+    }
+
+    let content = "";
+    let result = null;
+    for await (const event of readEvents(res)) {
+      if (event.error) throw new Error(event.error);
+      if (event.text) {
+        waiting.remove();
+        content += event.text;
+        writer.write(event.text);
+      }
+      if (event.done) result = event;
+    }
+    if (!result) throw new Error("The answer was cut off");
+    await writer.finish();
+    if (current.signal.aborted) return;
+
+    const answer = { role: "assistant", content, id: result.id, followups: result.followups };
+    messages.push({ role: "user", content: question }, answer);
+    save("sessionStorage", "messages", messages);
+
+    const follow = isNearBottom();
+    if (answer.id) addRating(node, answer);
+    addFollowups(node, answer);
+    if (follow) scrollToBottom();
+  } catch (err) {
+    writer.stop();
+    if (current.signal.aborted) return; // the chat was cleared
+    console.error(err);
+    showError(question, userNode, node, t(err.status === 429 ? "tooMany" : "failed"));
+    scrollToBottom();
+  } finally {
+    clearTimeout(wakingTimer);
+    if (request === current) {
+      request = null;
+      $("messages").removeAttribute("aria-busy");
+      updateControls();
+    }
+  }
+}
+
+/* ---- Controls ---- */
+
+$("composer").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (request) return;
+  const question = $("question").value;
+  $("question").value = "";
+  ask(question);
+});
+
+$("question").addEventListener("input", updateControls);
+$("question").addEventListener("keydown", (event) => {
+  // Enter also confirms a word in some keyboards, such as Japanese ones.
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    $("composer").requestSubmit();
+  }
+});
+
+$("clear").addEventListener("click", () => {
+  request?.abort();
+  request = null;
+  messages = [];
+  save("sessionStorage", "messages", messages);
+  $("messages").removeAttribute("aria-busy");
+  render();
+  $("question").focus();
+});
+
+$("theme").addEventListener("click", () => {
+  applyTheme(currentTheme() === "dark" ? "light" : "dark");
+  save("localStorage", "theme", currentTheme());
+});
+
+$("language").append(...Object.entries(TEXTS).map(([code, { language }]) => new Option(language, code)));
+$("language").addEventListener("change", (event) => {
+  setLanguage(event.target.value);
+  save("localStorage", "language", language);
+});
+
+if (isEmbedded) {
+  // widget.js on the store's page listens for this. It says nothing private.
+  const close = () => parent.postMessage("faq-chatbot:close", "*");
+  $("close").hidden = false;
+  $("close").addEventListener("click", close);
+  addEventListener("keydown", (event) => event.key === "Escape" && close());
+}
+
+setLanguage(firstLanguage());
+$("language").value = language;
+
+// Render's free server sleeps when unused, so start waking it before the first question.
+fetch(API_BASE + "/health").catch(() => {});
