@@ -104,6 +104,10 @@ button { cursor: pointer; }
 nav { display: flex; gap: 24px; margin-inline-start: auto; }
 nav a { text-decoration: none; font-weight: 500; }
 nav a:hover { text-decoration: underline; text-underline-offset: 5px; }
+.theme { width: 44px; height: 44px; margin-inline-end: -16px; padding: 11px; background: none; border: 0; border-radius: 14px; }
+.theme:hover { background: var(--raised); }
+.theme svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:root[data-theme="light"] .sun, :root[data-theme="dark"] .moon { display: none; }
 .cart-button { padding: 8px 10px 8px 18px; font-weight: 600; background: var(--raised); border: 0; border-radius: 14px; }
 .cart-button:hover { background: var(--line); }
 #cart-count {
@@ -351,7 +355,7 @@ fieldset input:focus-visible { outline-color: var(--brand); }
   /* The links get a row of their own. */
   html { scroll-padding-top: 108px; }
   .top { flex-wrap: wrap; gap: 0 12px; padding-bottom: 4px; }
-  .cart-button { margin-inline-start: auto; }
+  .theme { margin-inline: auto 0; }
   nav { order: 1; width: 100%; gap: 28px; }
   nav a { padding-block: 8px; }
   .pitch { padding-block: 30px 28px; }

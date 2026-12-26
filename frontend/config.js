@@ -31,3 +31,8 @@ applyTheme(
   load("localStorage", "theme") ||
     (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
 );
+
+// The store and the chat inside it are two pages. When one changes the theme, the other follows.
+addEventListener("storage", (event) => {
+  if (event.key === "theme" && event.newValue) applyTheme(JSON.parse(event.newValue));
+});
