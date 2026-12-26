@@ -43,9 +43,22 @@
     <section id="bags" class="wrap">
       <div class="heading">
         <h2>All bags</h2>
+        <div class="tools">
+          <input id="search" type="search" placeholder="Search bags" aria-label="Search bags" autocomplete="off">
+          <select id="sort" aria-label="Sort bags">
+            <option value="">Featured</option>
+            <option value="cheap">Lowest price</option>
+            <option value="expensive">Highest price</option>
+            <option value="big">Biggest</option>
+          </select>
+        </div>
         <div id="filters" class="filters" role="group" aria-label="Filter by type"></div>
       </div>
       <ul id="products" class="products"></ul>
+      <div id="no-products" class="no-products" hidden>
+        <p>No bag matches that. The assistant may know one that does.</p>
+        <button id="ask-search" class="primary" type="button">Ask the assistant</button>
+      </div>
     </section>
 
     <section id="help" class="help">
@@ -72,6 +85,8 @@
 
   <dialog id="product" aria-labelledby="product-name"></dialog>
   <dialog id="cart" class="drawer" aria-labelledby="cart-title"></dialog>
+
+  <p id="toast" class="toast" role="status"></p>
 
   <script src="products.js"></script>
   <script src="drawings.js"></script>

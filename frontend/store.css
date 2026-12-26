@@ -39,11 +39,12 @@ h1, h2, .logo { font-family: "Bricolage Grotesque", Figtree, system-ui, sans-ser
 h2 { font-size: 34px; line-height: 1.1; }
 ul { list-style: none; padding: 0; }
 a { color: inherit; }
-button, input { font: inherit; color: inherit; }
+button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
 .wrap { max-width: 1180px; margin-inline: auto; padding-inline: 20px; }
 
+[hidden] { display: none !important; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .primary {
@@ -188,29 +189,53 @@ nav a:hover { text-decoration: underline; text-underline-offset: 5px; }
 
 #bags { padding-block: 64px 80px; }
 .heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
-.filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.tools { display: flex; gap: 8px; }
+.tools input, .tools select { min-width: 0; height: 44px; padding: 0 14px; color: var(--ink); background: var(--raised); border: 0; border-radius: 12px; }
+.tools input { width: 220px; }
+.tools input::placeholder { color: var(--muted); opacity: 1; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
 .filters button { padding: 8px 16px; font-weight: 500; background: var(--raised); border: 0; border-radius: 12px; }
 .filters button:hover { background: var(--line); }
 .filters button[aria-pressed="true"] { color: var(--page); background: var(--ink); }
 
 .products { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 36px 20px; }
-.products button {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 2px 10px;
-  width: 100%;
-  padding: 0;
-  text-align: start;
-  background: none;
-  border: 0;
-  border-radius: 22px;
-}
-.products .shelf { grid-column: 1 / -1; margin-bottom: 10px; padding: 34px 20% 26px; }
+.products li { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-content: start; }
+.products .shelf { grid-column: 1 / -1; margin-bottom: 10px; padding: 34px 20% 30px; transition: background-color 0.3s; }
 .products .bag { transition: transform 0.2s; transform-origin: 50% 100%; }
-.products button:hover .bag { transform: scale(1.05); }
+.products li:hover .bag { transform: scale(1.05); }
 .name, .price { font-weight: 600; }
-.dots { display: flex; gap: 6px; margin-top: 4px; }
-.dots i { width: 14px; height: 14px; border-radius: 50%; background: var(--c); }
+.products .price { text-align: end; }
+.name { align-self: start; padding: 0; text-align: start; background: none; border: 0; }
+/* The name's button covers the whole card. The colors and the add button lie above it. */
+.name::after { content: ""; position: absolute; inset: 0; border-radius: 22px; }
+.name:focus-visible { outline: 0; }
+.name:focus-visible::after { outline: 3px solid var(--brand); outline-offset: 3px; }
+.dots { position: relative; z-index: 1; display: flex; margin-inline-start: -7px; }
+.dots button { width: 32px; height: 36px; padding: 7px; background: none; border: 0; border-radius: 10px; }
+.dots button::before { content: ""; display: block; width: 18px; height: 18px; border-radius: 50%; background: var(--c); }
+.dots button[aria-pressed="true"]::before { outline: 2px solid var(--ink); outline-offset: 2px; }
+.add { position: relative; z-index: 1; align-self: center; min-height: 36px; padding: 4px 14px; font-size: 15px; font-weight: 600; color: var(--brand); background: var(--raised); border: 0; border-radius: 11px; }
+.add:hover { color: var(--on-brand); background: var(--brand); }
+.no-products { padding: 56px 20px; text-align: center; background: var(--raised); border-radius: 22px; }
+.no-products p { margin-bottom: 16px; font-size: 19px; }
+
+.toast {
+  position: fixed;
+  z-index: 3;
+  bottom: 24px;
+  left: 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: calc(100% - 120px);
+  padding: 12px 18px;
+  font-weight: 500;
+  color: var(--page);
+  background: var(--ink);
+  border-radius: 14px;
+}
+.toast:empty { display: none; }
+.toast button { flex: none; padding: 4px 0; font-weight: 600; background: none; border: 0; text-decoration: underline; text-underline-offset: 4px; }
 
 /* ---- Help ---- */
 
@@ -303,7 +328,10 @@ fieldset input:focus-visible { outline-color: var(--brand); }
   .rail li, .rail li:nth-child(even) { flex: 0 0 148px; }
   #bags { padding-block: 44px 56px; }
   .products { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 14px; }
-  .products .shelf { padding: 24px 18% 18px; }
+  .products .shelf { padding: 24px 18% 20px; }
+  .heading, .tools { width: 100%; }
+  .tools input { flex: 1; }
+  .tools select { flex: 1; }
   .help { padding: 44px 0; }
   #product[open] { grid-template-columns: 1fr; }
   #product > .shelf { padding: 24px 32%; }
