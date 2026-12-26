@@ -9,6 +9,8 @@ const findProduct = (id) => PRODUCTS.find((product) => product.id === id);
 let cart = (load("localStorage", "cart") || []).filter((line) => findProduct(line.id)?.colors.includes(line.color));
 let giftWrap = false;
 let type = "All";
+let pick = load("localStorage", "color");
+if (!Object.hasOwn(COLORS, pick)) pick = "Chili";
 
 /** The markup below only holds texts from products.js and drawings.js, never anything a visitor typed. */
 function drawing(product, color) {
@@ -17,15 +19,29 @@ function drawing(product, color) {
 
 /* ---- Shop ---- */
 
-function renderRail() {
-  const hanging = ["market-tote", "half-moon-crossbody", "everyday-backpack", "weekender", "roll-top-backpack"];
-  $("rail").innerHTML = hanging
-    .map(findProduct)
-    .map((product) => `
-      <button type="button" data-open="${product.id}" aria-label="${product.name}, ${euros.format(product.price)}">
-        ${drawing(product, product.colors[0])}
-      </button>`)
+const inPickedColor = (product) => (product.colors.includes(pick) ? pick : product.colors[0]);
+
+function renderColors() {
+  $("colors").innerHTML = Object.keys(COLORS)
+    .map((color) => `<button type="button" data-pick="${color}" aria-pressed="${color === pick}" style="--c: ${COLORS[color]}">${color}</button>`)
     .join("");
+}
+
+/** Hangs every bag that comes in the picked color on the rail. */
+function renderRail() {
+  document.documentElement.style.setProperty("--pick", COLORS[pick]);
+  $("rail").innerHTML = PRODUCTS
+    .filter((product) => product.colors.includes(pick))
+    .map((product) => `
+      <li>
+        <button type="button" data-open="${product.id}">
+          ${drawing(product, pick)}
+          <b>${product.name}</b>
+          <span>${euros.format(product.price)}</span>
+        </button>
+      </li>`)
+    .join("");
+  $("rail").scrollLeft = 0;
 }
 
 function renderFilters() {
@@ -41,7 +57,7 @@ function renderProducts() {
     .map((product) => `
       <li>
         <button type="button" data-open="${product.id}">
-          <span class="shelf" style="--c: ${COLORS[product.colors[0]]}">${drawing(product, product.colors[0])}</span>
+          <span class="shelf" style="--c: ${COLORS[inPickedColor(product)]}">${drawing(product, inPickedColor(product))}</span>
           <span class="name">${product.name}</span>
           <span class="price">${euros.format(product.price)}</span>
           <span class="dots" role="img" aria-label="Colors: ${product.colors.join(", ")}">
@@ -57,6 +73,7 @@ function renderProducts() {
 function openProduct(id) {
   const product = findProduct(id);
   const dialog = $("product");
+  const firstColor = inPickedColor(product);
   dialog.innerHTML = `
     <button type="button" class="close" data-close aria-label="Close">×</button>
     <div class="shelf"></div>
@@ -68,7 +85,7 @@ function openProduct(id) {
       <fieldset>
         <legend>Color: <span></span></legend>
         ${product.colors
-          .map((color, i) => `<input type="radio" name="color" value="${color}" aria-label="${color}" style="--c: ${COLORS[color]}" ${i ? "" : "checked"}>`)
+          .map((color) => `<input type="radio" name="color" value="${color}" aria-label="${color}" style="--c: ${COLORS[color]}" ${color === firstColor ? "checked" : ""}>`)
           .join("")}
       </fieldset>
       <button class="primary">Add to cart</button>
@@ -205,6 +222,18 @@ document.addEventListener("click", (event) => {
   if (opener) openProduct(opener.dataset.open);
 });
 
+$("colors").addEventListener("click", (event) => {
+  if (!event.target.dataset.pick) return;
+  pick = event.target.dataset.pick;
+  save("localStorage", "color", pick);
+  for (const button of $("colors").children) {
+    button.setAttribute("aria-pressed", String(button.dataset.pick === pick));
+  }
+  renderRail();
+  renderProducts();
+  $("rail-status").textContent = `${$("rail").children.length} bags come in ${pick}`;
+});
+
 $("filters").addEventListener("click", (event) => {
   if (!event.target.dataset.type) return;
   type = event.target.dataset.type;
@@ -216,6 +245,7 @@ $("filters").addEventListener("click", (event) => {
 
 $("open-cart").addEventListener("click", openCart);
 
+renderColors();
 renderRail();
 renderFilters();
 renderProducts();
