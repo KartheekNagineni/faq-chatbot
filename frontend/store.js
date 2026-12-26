@@ -11,6 +11,7 @@ let giftWrap = false;
 let type = "All";
 let pick = load("localStorage", "color");
 if (!Object.hasOwn(COLORS, pick)) pick = "Chili";
+let shown = {}; // the color each card shows, once a visitor has chosen one there
 
 /** The markup below only holds texts from products.js and drawings.js, never anything a visitor typed. */
 function drawing(product, color) {
@@ -19,7 +20,7 @@ function drawing(product, color) {
 
 /* ---- Shop ---- */
 
-const inPickedColor = (product) => (product.colors.includes(pick) ? pick : product.colors[0]);
+const colorOf = (product) => shown[product.id] || (product.colors.includes(pick) ? pick : product.colors[0]);
 
 function renderColors() {
   $("colors").innerHTML = Object.keys(COLORS)
@@ -51,21 +52,56 @@ function renderFilters() {
     .join("");
 }
 
+const liters = (product) => Number(product.details.match(/(\d+) liters/)?.[1] || 0);
+const ORDERS = {
+  cheap: (a, b) => a.price - b.price,
+  expensive: (a, b) => b.price - a.price,
+  big: (a, b) => liters(b) - liters(a),
+};
+
+/** The bags that fit the type and hold every word of the search. */
+function visibleProducts() {
+  const words = $("search").value.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = PRODUCTS.filter((product) => {
+    const text = [product.name, product.type, product.about, product.details, ...product.colors].join(" ").toLowerCase();
+    return (type === "All" || product.type === type) && words.every((word) => text.includes(word));
+  });
+  const order = ORDERS[$("sort").value];
+  return order ? found.sort(order) : found;
+}
+
+function card(product) {
+  const color = colorOf(product);
+  return `
+    <li data-card="${product.id}">
+      <span class="shelf" style="--c: ${COLORS[color]}">${drawing(product, color)}</span>
+      <button type="button" class="name" data-open="${product.id}">${product.name}</button>
+      <span class="price">${euros.format(product.price)}</span>
+      <span class="dots" role="group" aria-label="Color of ${product.name}">
+        ${product.colors
+          .map((name) => `<button type="button" data-show="${name}" aria-label="${name}" title="${name}" aria-pressed="${name === color}" style="--c: ${COLORS[name]}"></button>`)
+          .join("")}
+      </span>
+      <button type="button" class="add" data-add aria-label="Add ${product.name} to cart">Add</button>
+    </li>`;
+}
+
 function renderProducts() {
-  $("products").innerHTML = PRODUCTS
-    .filter((product) => type === "All" || product.type === type)
-    .map((product) => `
-      <li>
-        <button type="button" data-open="${product.id}">
-          <span class="shelf" style="--c: ${COLORS[inPickedColor(product)]}">${drawing(product, inPickedColor(product))}</span>
-          <span class="name">${product.name}</span>
-          <span class="price">${euros.format(product.price)}</span>
-          <span class="dots" role="img" aria-label="Colors: ${product.colors.join(", ")}">
-            ${product.colors.map((color) => `<i style="--c: ${COLORS[color]}"></i>`).join("")}
-          </span>
-        </button>
-      </li>`)
-    .join("");
+  const products = visibleProducts();
+  $("products").innerHTML = products.map(card).join("");
+  $("no-products").hidden = products.length > 0;
+}
+
+let toastTimer;
+function showToast(text) {
+  $("toast").innerHTML = `<span></span><button type="button">View cart</button>`;
+  $("toast").firstChild.textContent = text;
+  $("toast").lastChild.addEventListener("click", () => {
+    $("toast").replaceChildren();
+    openCart();
+  });
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("toast").replaceChildren(), 6000);
 }
 
 /* ---- One bag ---- */
@@ -73,7 +109,7 @@ function renderProducts() {
 function openProduct(id) {
   const product = findProduct(id);
   const dialog = $("product");
-  const firstColor = inPickedColor(product);
+  const firstColor = colorOf(product);
   dialog.innerHTML = `
     <button type="button" class="close" data-close aria-label="Close">×</button>
     <div class="shelf"></div>
@@ -226,6 +262,7 @@ $("colors").addEventListener("click", (event) => {
   if (!event.target.dataset.pick) return;
   pick = event.target.dataset.pick;
   save("localStorage", "color", pick);
+  shown = {};
   for (const button of $("colors").children) {
     button.setAttribute("aria-pressed", String(button.dataset.pick === pick));
   }
@@ -242,6 +279,27 @@ $("filters").addEventListener("click", (event) => {
   }
   renderProducts();
 });
+
+$("products").addEventListener("click", (event) => {
+  const id = event.target.closest("[data-card]")?.dataset.card;
+  const { show, add } = event.target.dataset;
+  if (show) {
+    shown[id] = show;
+    event.target.closest("li").outerHTML = card(findProduct(id));
+    $("products").querySelector(`[data-card="${id}"] [data-show="${show}"]`).focus();
+  }
+  if (add !== undefined) {
+    const product = findProduct(id);
+    addToCart(id, colorOf(product));
+    showToast(`Added ${product.name}, ${colorOf(product)}`);
+  }
+});
+
+$("search").addEventListener("input", () => {
+  $("ask-search").dataset.chatQuestion = `Do you have a bag like this: ${$("search").value.trim()}?`;
+  renderProducts();
+});
+$("sort").addEventListener("change", renderProducts);
 
 $("open-cart").addEventListener("click", openCart);
 
