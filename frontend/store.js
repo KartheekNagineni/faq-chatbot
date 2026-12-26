@@ -7,6 +7,7 @@ const findProduct = (id) => PRODUCTS.find((product) => product.id === id);
 
 // Lines of { id, color, quantity }. Lines for bags the shop no longer has are dropped.
 let cart = (load("localStorage", "cart") || []).filter((line) => findProduct(line.id)?.colors.includes(line.color));
+let saved = (load("localStorage", "saved") || []).filter(findProduct);
 let giftWrap = false;
 let type = "All";
 let pick = load("localStorage", "color");
@@ -47,9 +48,14 @@ function renderRail() {
 
 function renderFilters() {
   const types = ["All", ...new Set(PRODUCTS.map((product) => product.type))];
-  $("filters").innerHTML = types
+  $("filters").innerHTML = [...types, "Saved"]
     .map((name) => `<button type="button" data-type="${name}" aria-pressed="${name === type}">${name}</button>`)
     .join("");
+  showSavedCount();
+}
+
+function showSavedCount() {
+  $("filters").lastElementChild.textContent = saved.length ? `Saved (${saved.length})` : "Saved";
 }
 
 const liters = (product) => Number(product.details.match(/(\d+) liters/)?.[1] || 0);
@@ -64,7 +70,8 @@ function visibleProducts() {
   const words = $("search").value.toLowerCase().split(/\s+/).filter(Boolean);
   const found = PRODUCTS.filter((product) => {
     const text = [product.name, product.type, product.about, product.details, ...product.colors].join(" ").toLowerCase();
-    return (type === "All" || product.type === type) && words.every((word) => text.includes(word));
+    const fits = type === "All" || product.type === type || (type === "Saved" && saved.includes(product.id));
+    return fits && words.every((word) => text.includes(word));
   });
   const order = ORDERS[$("sort").value];
   return order ? found.sort(order) : found;
@@ -82,6 +89,9 @@ function card(product) {
           .map((name) => `<button type="button" data-show="${name}" aria-label="${name}" title="${name}" aria-pressed="${name === color}" style="--c: ${COLORS[name]}"></button>`)
           .join("")}
       </span>
+      <button type="button" class="heart" data-save aria-label="Save ${product.name}" aria-pressed="${saved.includes(product.id)}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500 4.200 12.800a4.900 4.900 0 0 1 7-6.900l.8.800.8-.800a4.900 4.900 0 0 1 7 6.900Z"/></svg>
+      </button>
       <button type="button" class="add" data-add aria-label="Add ${product.name} to cart">Add</button>
     </li>`;
 }
@@ -89,7 +99,9 @@ function card(product) {
 function renderProducts() {
   const products = visibleProducts();
   $("products").innerHTML = products.map(card).join("");
-  $("no-products").hidden = products.length > 0;
+  const nothingSaved = type === "Saved" && !saved.length;
+  $("nothing-saved").hidden = !nothingSaved;
+  $("no-products").hidden = products.length > 0 || nothingSaved;
 }
 
 let toastTimer;
@@ -283,6 +295,19 @@ $("filters").addEventListener("click", (event) => {
 $("products").addEventListener("click", (event) => {
   const id = event.target.closest("[data-card]")?.dataset.card;
   const { show, add } = event.target.dataset;
+  const heart = event.target.closest("[data-save]");
+  if (heart) {
+    const isSaved = !saved.includes(id);
+    saved = isSaved ? [...saved, id] : saved.filter((other) => other !== id);
+    save("localStorage", "saved", saved);
+    heart.setAttribute("aria-pressed", String(isSaved));
+    showSavedCount();
+    if (type === "Saved") {
+      renderProducts();
+      // The bag just left this list, and took the focus with it.
+      ($("products").querySelector("[data-save]") || $("filters").lastElementChild).focus();
+    }
+  }
   if (show) {
     shown[id] = show;
     event.target.closest("li").outerHTML = card(findProduct(id));
