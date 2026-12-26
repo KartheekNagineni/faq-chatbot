@@ -160,6 +160,7 @@ function openProduct(id) {
           .join("")}
       </fieldset>
       <button class="primary">Add to cart</button>
+      <button type="button" class="link" id="copy-link">Copy a link to this bag</button>
       <div class="ask">
         <p>Ask the assistant</p>
         <button type="button" data-chat-question="What can I carry in the ${product.name}?">What can I carry in it?</button>
@@ -183,8 +184,29 @@ function openProduct(id) {
     dialog.close();
     openCart();
   });
+  $("copy-link").addEventListener("click", async (event) => {
+    const button = event.target;
+    try {
+      await navigator.clipboard.writeText(location.href);
+      button.textContent = "Link copied";
+    } catch {
+      button.textContent = "Copy the address from your browser's address bar";
+    }
+  });
   showColor();
-  dialog.showModal();
+  // The address names the open bag, so it can be shared.
+  history.replaceState(null, "", `#${id}`);
+  if (!dialog.open) dialog.showModal();
+}
+
+$("product").addEventListener("close", () => {
+  history.replaceState(null, "", location.pathname + location.search);
+});
+
+/** Opens the bag that the address names, if it names one. */
+function openLinkedProduct() {
+  const id = location.hash.slice(1);
+  if (findProduct(id)) openProduct(id);
 }
 
 /* ---- Cart ---- */
@@ -351,6 +373,11 @@ $("search").addEventListener("input", () => {
 $("sort").addEventListener("change", renderProducts);
 
 $("open-cart").addEventListener("click", openCart);
+$("theme").addEventListener("click", () => {
+  applyTheme(currentTheme() === "dark" ? "light" : "dark");
+  save("localStorage", "theme", currentTheme());
+});
+addEventListener("hashchange", openLinkedProduct);
 
 renderColors();
 renderRail();
@@ -358,3 +385,4 @@ renderFilters();
 renderProducts();
 renderLineup();
 cartChanged();
+openLinkedProduct();
