@@ -4,6 +4,8 @@ An AI-powered customer support chatbot for e-commerce websites that answers cust
 
 ## 🌐 Live Demo
 
+[![The Sanchi bag shop, with green bags hanging on a rail](docs/store.png)](https://resilient-lolly-285ab4.netlify.app/)
+
 **Store with the chatbot:** https://resilient-lolly-285ab4.netlify.app/
 
 **Chat on its own page:** https://resilient-lolly-285ab4.netlify.app/chat.html
@@ -25,6 +27,9 @@ An AI-powered customer support chatbot for e-commerce websites that answers cust
 * 🧩 Chat widget that any website can add with one line of code
 * 🎒 Recommends products from the store's own list, with prices, sizes and colors
 * 🛍️ Demo bag shop that shows the chatbot at work in an online store
+* 🎨 Shop by color: pick one, and the page and its bags follow
+* 🔎 Search, sorting, saved bags and links to a single bag
+* 📏 Size comparison that draws every bag to the same scale
 * 👍 Ratings and a list of questions the FAQ does not cover
 * 🛡️ Request limit per visitor
 * ⚡ FastAPI REST API backend
@@ -66,6 +71,8 @@ An AI-powered customer support chatbot for e-commerce websites that answers cust
 
 ```text
 faq-chatbot/
+│
+├── docs/                       # picture for this page
 │
 ├── backend/
 │   ├── main.py
