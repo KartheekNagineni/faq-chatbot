@@ -104,6 +104,29 @@ function renderProducts() {
   $("no-products").hidden = products.length > 0 || nothingSaved;
 }
 
+/** Stands all bags in a row, from small to big, at the same scale. --cm is the size of a centimeter. */
+function renderLineup() {
+  const bags = [...PRODUCTS].sort((a, b) => liters(a) - liters(b)).map((product) => {
+    const centimeters = parseInt(product.details);
+    const width = (centimeters * 200) / BODY_WIDTHS[product.id];
+    return `
+      <li>
+        <button type="button" data-open="${product.id}" style="--width: ${width.toFixed(1)}">
+          ${drawing(product, colorOf(product)).replace("<svg", `<svg preserveAspectRatio="xMidYMax"`)}
+          <b>${product.name}</b>
+          <span>${product.details.match(/(\d+ to )?\d+ liters/)?.[0] || `${centimeters} cm wide`}</span>
+        </button>
+      </li>`;
+  });
+  // The laptop is 36 cm wide.
+  $("lineup").innerHTML = `
+    <li class="laptop" style="--width: 40">
+      <svg viewBox="0 0 200 140" preserveAspectRatio="xMidYMax" aria-hidden="true"><rect x="16" y="4" width="168" height="118" rx="8"/><path d="M4 134h192"/></svg>
+      <b>Laptop</b>
+      <span>36 cm wide</span>
+    </li>${bags.join("")}`;
+}
+
 let toastTimer;
 function showToast(text) {
   $("toast").innerHTML = `<span></span><button type="button">View cart</button>`;
@@ -280,6 +303,7 @@ $("colors").addEventListener("click", (event) => {
   }
   renderRail();
   renderProducts();
+  renderLineup();
   $("rail-status").textContent = `${$("rail").children.length} bags come in ${pick}`;
 });
 
@@ -332,4 +356,5 @@ renderColors();
 renderRail();
 renderFilters();
 renderProducts();
+renderLineup();
 cartChanged();

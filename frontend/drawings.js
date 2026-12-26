@@ -10,6 +10,19 @@ const COLORS = {
   Charcoal: "#46504d",
 };
 
+// How wide the bag itself is in its drawing. With the width in centimeters from
+// products.js, this lets the store draw all bags at the same scale.
+const BODY_WIDTHS = {
+  "market-tote": 146,
+  "everyday-backpack": 144,
+  "weekender": 180,
+  "half-moon-crossbody": 152,
+  "roll-top-backpack": 128,
+  "striped-shopper": 164,
+  "sling": 172,
+  "zip-pouch": 168,
+};
+
 const DRAWINGS = {
   "market-tote": `
     <path class="line-d" stroke-width="9" d="M66 92C66-18 134-18 134 92"/>
