@@ -216,8 +216,13 @@ nav a:hover { text-decoration: underline; text-underline-offset: 5px; }
 .dots button[aria-pressed="true"]::before { outline: 2px solid var(--ink); outline-offset: 2px; }
 .add { position: relative; z-index: 1; align-self: center; min-height: 36px; padding: 4px 14px; font-size: 15px; font-weight: 600; color: var(--brand); background: var(--raised); border: 0; border-radius: 11px; }
 .add:hover { color: var(--on-brand); background: var(--brand); }
+.heart { position: absolute; z-index: 1; top: 6px; right: 6px; width: 44px; height: 44px; padding: 10px; background: none; border: 0; border-radius: 16px; }
+.heart svg { display: block; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+.heart:hover svg { fill: color-mix(in oklab, #d94a2e 35%, transparent); }
+.heart[aria-pressed="true"] svg { fill: #d94a2e; stroke: #d94a2e; }
 .no-products { padding: 56px 20px; text-align: center; background: var(--raised); border-radius: 22px; }
-.no-products p { margin-bottom: 16px; font-size: 19px; }
+.no-products p { font-size: 19px; }
+.no-products p + button { margin-top: 16px; }
 
 .toast {
   position: fixed;
