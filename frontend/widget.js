@@ -1,6 +1,7 @@
 // Adds the chat to any website:
 //   <script src="https://resilient-lolly-285ab4.netlify.app/widget.js" async></script>
 // A click on an element with data-chat-question="..." opens the chat and asks that.
+// A click on an element with data-chat-open opens it without asking anything.
 (() => {
   const chatUrl = new URL("chat.html", document.currentScript.src);
   chatUrl.searchParams.set("embed", "1");
@@ -67,6 +68,7 @@
     }
   });
   document.addEventListener("click", (event) => {
+    if (event.target.closest?.("[data-chat-open]")) return toggle(true);
     const asker = event.target.closest?.("[data-chat-question]");
     if (!asker) return;
     question = asker.dataset.chatQuestion;

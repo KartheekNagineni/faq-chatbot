@@ -16,8 +16,8 @@ const $ = (id) => document.getElementById(id);
 
 // Finished messages: { role, content, language } plus, for answers, { id, followups, helpful }.
 // "translations" holds the same texts by language, once the customer has switched.
-// Kept until the tab closes, so the chat survives a refresh but not on shared computers.
-let messages = load("sessionStorage", "messages") || [];
+// Not stored: whoever opens the page gets an empty chat.
+let messages = [];
 let request = null; // AbortController of the answer or translation being written
 let language = "en";
 
@@ -109,7 +109,6 @@ function addRating(node, message) {
           body: JSON.stringify({ id: message.id, helpful }),
         });
         if (!res.ok) throw new Error("Rating failed with status " + res.status);
-        save("sessionStorage", "messages", messages);
       } catch (err) {
         // Offer the buttons again instead of claiming that it was saved.
         console.error(err);
@@ -274,7 +273,6 @@ async function ask(question) {
     const { id, followups } = result;
     const answer = { role: "assistant", content, language: result.language, id, followups };
     messages.push({ role: "user", content: question, language: result.question_language }, answer);
-    save("sessionStorage", "messages", messages);
 
     const follow = isNearBottom();
     if (answer.id) addRating(node, answer);
@@ -347,7 +345,6 @@ async function translateChat() {
         const [content, ...followups] = texts.splice(0, item.texts.length);
         (item.message.translations ??= {})[target] = { content, followups };
       }
-      save("sessionStorage", "messages", messages);
     }
   } catch (err) {
     if (current.signal.aborted) return; // cleared, or switched again
@@ -391,7 +388,6 @@ $("clear").addEventListener("click", () => {
   request?.abort();
   request = null;
   messages = [];
-  save("sessionStorage", "messages", messages);
   stopTranslating();
   render();
   $("question").focus();

@@ -20,7 +20,7 @@ An AI-powered customer support chatbot for e-commerce websites that answers cust
 * 🧠 AI-powered responses using GPT-OSS 20B on Groq
 * 📚 79 curated e-commerce FAQ pairs
 * 💡 Answers other questions, such as how to clean leather, from the AI's own knowledge
-* ⌨️ Answers appear word by word, and the chat survives a page refresh
+* ⌨️ Answers appear word by word
 * 💡 Follow-up questions that fit each answer
 * 🌍 Answers in the customer's own language, with the page itself in seven languages, including Telugu
 * 🌗 Light and dark mode, on phones and computers
@@ -183,6 +183,8 @@ To open the chat with a question already asked, add `data-chat-question` to any 
 ```html
 <button data-chat-question="How long does shipping take?">Shipping times</button>
 ```
+
+To open the chat without a question, use `data-chat-open` instead.
 
 [See it in a demo store](https://resilient-lolly-285ab4.netlify.app/) or [on a plain page](https://resilient-lolly-285ab4.netlify.app/widget-demo.html).
 
