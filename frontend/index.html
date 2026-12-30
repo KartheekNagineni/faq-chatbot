@@ -3,8 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="Sanchi, a demo bag shop with an AI support assistant.">
-  <title>Sanchi | Totes, backpacks and travel bags</title>
+  <meta name="description" content="An AI customer support chatbot by Kartheek Nagineni, shown at work in a made-up bag shop.">
+  <meta property="og:title" content="AI FAQ chatbot, shown in a demo shop">
+  <meta property="og:description" content="An AI customer support chatbot by Kartheek Nagineni, shown at work in a made-up bag shop.">
+  <title>AI FAQ chatbot demo | Sanchi bag shop</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,7 +16,13 @@
   <script src="config.js"></script>
 </head>
 <body>
-  <p class="demo">Demo shop: nothing here is really for sale.</p>
+  <aside class="demo" aria-label="About this site">
+    <p><b>This website was made to show my AI FAQ chatbot.</b> I'm Kartheek Nagineni, and I built the chatbot. The bag shop around it is a demo, so nothing is for sale.</p>
+    <div>
+      <button type="button" data-chat-question="What is your return policy?">Try the chatbot</button>
+      <a href="https://github.com/KartheekNagineni/faq-chatbot">See the code</a>
+    </div>
+  </aside>
 
   <header class="top">
     <a class="logo" href="#top"><img src="icon.svg" alt="" width="34" height="38">Sanchi</a>
