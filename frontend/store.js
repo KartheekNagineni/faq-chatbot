@@ -379,6 +379,9 @@ $("theme").addEventListener("click", () => {
 });
 addEventListener("hashchange", openLinkedProduct);
 
+// The free backend sleeps when unused. This wakes it before a visitor opens the chat.
+fetch(API_BASE + "/health").catch(() => {});
+
 renderColors();
 renderRail();
 renderFilters();

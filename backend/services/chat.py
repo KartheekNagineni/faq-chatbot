@@ -45,7 +45,11 @@ sentences. If neither covers the question, start your reply with {UNSURE}, then 
 are not sure and suggest contacting customer support. Never invent policies, prices, \
 dates, product features or stock levels, and never fill a gap with what other stores \
 usually do. This is a demo store where nothing is really sold, but mention that only if \
-the customer asks whether the store or an order is real.
+the customer asks whether the store or an order is real, or about this website or you.
+
+If the customer asks who made this website or chatbot, or why, answer without {UNSURE}: \
+Kartheek Nagineni built this AI FAQ chatbot as a project, and the made-up bag store \
+Sanchi only exists to show it at work.
 
 2. Anything else, such as how to clean leather, what to pack for a trip or a general \
 knowledge question: answer it helpfully from your own knowledge, in at most five short \

@@ -89,7 +89,22 @@ button { cursor: pointer; }
 
 /* ---- Header ---- */
 
-.demo { padding: 7px 20px; font-size: 14px; text-align: center; color: #fff; background: #0b5f46; }
+.demo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 40px;
+  padding: 14px max(20px, calc((100% - 1140px) / 2));
+  color: #fff;
+  background: #0b5f46;
+}
+.demo p { max-width: 720px; font-size: 16px; line-height: 1.45; }
+.demo b { display: block; font-size: 19px; font-weight: 600; }
+.demo div { display: flex; flex: none; align-items: center; gap: 20px; }
+.demo button { min-height: 44px; padding: 8px 18px; font-weight: 600; color: #10251d; background: #ffb627; border: 0; border-radius: 12px; }
+.demo button:hover { background: #ffc860; }
+.demo a { padding-block: 9px; font-weight: 500; text-underline-offset: 4px; }
+.demo :focus-visible { outline-color: #fff; }
 .top {
   position: sticky;
   top: 0;
@@ -352,6 +367,9 @@ fieldset input:focus-visible { outline-color: var(--brand); }
   .pitch, .help .wrap { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
+  .demo { flex-direction: column; align-items: flex-start; }
+  .demo p { font-size: 15px; }
+  .demo b { margin-bottom: 2px; font-size: 18px; line-height: 1.3; }
   /* The links get a row of their own. */
   html { scroll-padding-top: 108px; }
   .top { flex-wrap: wrap; gap: 0 12px; padding-bottom: 4px; }
