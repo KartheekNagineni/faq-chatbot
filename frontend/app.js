@@ -20,6 +20,7 @@ const $ = (id) => document.getElementById(id);
 let messages = [];
 let request = null; // AbortController of the answer or translation being written
 let language = "en";
+let openTopic = null; // index of the topic whose questions are shown
 
 const t = (key) => TEXTS[language][key];
 
@@ -61,16 +62,51 @@ function setLanguage(code) {
     if (node.tagName === "TEXTAREA") node.placeholder = label;
     else node.title = label;
   }
+  renderTopics();
+  if (!request) render();
+}
+
+/** Shows the topics or, once one is open, its questions. Only a click on a question asks something. */
+function renderTopics() {
+  const [name, ...questions] = t("topics")[openTopic] ?? [t("headline")];
+  $("headline").textContent = name;
+  $("topics").classList.toggle("open", openTopic !== null);
+
+  if (openTopic === null) {
+    $("topics").replaceChildren(
+      ...t("topics").map(([title], i) => {
+        const node = element("button");
+        node.innerHTML = `<svg viewBox="0 0 24 24"><path d="${TOPIC_ICONS[i]}"/></svg>`;
+        node.append(element("b", "", title));
+        node.addEventListener("click", () => {
+          showTopic(i);
+          $("topics").querySelector("button").focus();
+        });
+        return node;
+      })
+    );
+    return;
+  }
+
+  const back = element("button", "back", t("allTopics"));
+  back.addEventListener("click", () => {
+    const last = openTopic;
+    showTopic(null);
+    $("topics").children[last].focus();
+  });
   $("topics").replaceChildren(
-    ...t("topics").map(([title, question], i) => {
-      const node = element("button");
-      node.innerHTML = `<svg viewBox="0 0 24 24"><path d="${TOPIC_ICONS[i]}"/></svg>`;
-      node.append(element("b", "", title), element("span", "", question));
+    back,
+    ...questions.map((question) => {
+      const node = element("button", "", question);
       node.addEventListener("click", () => ask(question));
       return node;
     })
   );
-  if (!request) render();
+}
+
+function showTopic(index) {
+  openTopic = index;
+  renderTopics();
 }
 
 function firstLanguage() {
@@ -389,6 +425,7 @@ $("clear").addEventListener("click", () => {
   request = null;
   messages = [];
   stopTranslating();
+  showTopic(null);
   render();
   $("question").focus();
 });
