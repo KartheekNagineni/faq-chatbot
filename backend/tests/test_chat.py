@@ -211,6 +211,12 @@ def test_unsure_marker_is_hidden(groq, database, space):
     assert insights().json()["unanswered"] == 1
 
 
+def test_bold_markers_are_removed(groq):
+    groq.content = "Take the **Everyday Backpack**. It costs 3 * 23 euros."
+    answer = ask("a bag for my laptop").json()["answer"]
+    assert answer == "Take the Everyday Backpack. It costs 3 * 23 euros."
+
+
 def test_followups_are_related_new_and_different():
     first = suggest_followups("How long does shipping take?")
     assert "Do you offer international shipping?" in first

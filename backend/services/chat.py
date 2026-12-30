@@ -281,7 +281,10 @@ async def _stream_reply(messages):
             if opening.startswith(UNSURE):
                 start = len(reply) - len(opening[len(UNSURE):].lstrip())
 
-        visible = reply[start:].rstrip()
+        # The model sometimes writes bold text anyway, which the page would show as stars.
+        visible = reply[start:].replace("**", "")
+        # A single star at the end may be the first half of a pair.
+        visible = visible.removesuffix("*").rstrip()
         if len(visible) > sent:
             yield visible[sent:]
             sent = len(visible)
